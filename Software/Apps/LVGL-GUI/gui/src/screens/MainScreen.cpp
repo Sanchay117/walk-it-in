@@ -331,8 +331,11 @@ void MainScreen::plan(Face& f) const
     pace(time,std::max(0,p.planSlack));
     std::snprintf(label,sizeof label,"Stop up to %s",time);
     f.text(120,162,body,achievable ? label : "Plan overdue",achievable ? mint : sun);
-    std::snprintf(label,sizeof label,"%d min buffer",v.prefs.reserve);
-    f.text(120,191,small,label,gray);
+    if (v.climb) {
+        pace(time,v.climb*ClimbCost);
+        std::snprintf(label,sizeof label,"%d m up  +%s",v.climb,time);
+    } else std::snprintf(label,sizeof label,"%d min buffer",v.prefs.reserve);
+    f.text(120,191,small,label,v.climb ? sun : gray);
 }
 
 void MainScreen::route(Face& f) const
@@ -361,7 +364,8 @@ void MainScreen::route(Face& f) const
         f.dot(x,y,6,good ? white : coral);
     }
     f.text(120,189,bold,good ? metres : "Check GPS");
-    f.text(120,209,small,"North up",gray);
+    if (good && v.climb) std::snprintf(metres,sizeof metres,"%d m up",v.climb);
+    f.text(120,209,small,good && v.climb ? metres : "North up",good && v.climb ? sun : gray);
 }
 
 void MainScreen::details(Face& f) const

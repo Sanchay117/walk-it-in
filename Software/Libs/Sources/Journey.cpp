@@ -10,14 +10,14 @@ float clamp(float x, float low, float high) { return std::max(low, std::min(x, h
 }
 
 Forecast predict(int now, int deadline, int reserve, float metres,
-                 int walkPace, int runPace, bool returning, Finish finish)
+                 int walkPace, int runPace, bool returning, Finish finish, int climbSeconds)
 {
     Forecast f;
-    const int cutoff = deadline - reserve * 60;
-    f.walkAt = now + static_cast<int>(std::ceil(metres * walkPace / 1000.f));
-    f.runAt  = now + static_cast<int>(std::ceil(metres * runPace / 1000.f));
-    f.walkSlack = cutoff - f.walkAt;
-    f.runSlack = cutoff - f.runAt;
+    const int cutoff = deadline - reserve * 60 - climbSeconds;
+    f.walkAt = now + climbSeconds + static_cast<int>(std::ceil(metres * walkPace / 1000.f));
+    f.runAt  = now + climbSeconds + static_cast<int>(std::ceil(metres * runPace / 1000.f));
+    f.walkSlack = deadline - reserve*60 - f.walkAt;
+    f.runSlack = deadline - reserve*60 - f.runAt;
     // An extra metre before turning costs one metre outbound AND one home.
     // Until the requested cooldown fits, that extra trip home is walked.
     const float wanted = finish == Finish::LastKm ? 1000.f :
@@ -51,7 +51,7 @@ Forecast predict(int now, int deadline, int reserve, float metres,
 
 void Journey::reset(Preferences prefs)
 {
-    // Reuse the fixed storage. A 24 KB route must never be copied onto the stack.
+    // Reuse the fixed storage. A route must never be copied onto the stack.
     v = View{};
     v.prefs = prefs;
     v.runPace = prefs.run;
@@ -62,6 +62,9 @@ void Journey::reset(Preferences prefs)
     walkAlert = runAlert = walkReady = arrived = false;
     previous = Signal::Searching;
     current = {};
+    elevationReady = false;
+    trend = 0;
+    ascent = descent = anchorStation = 0;
 }
 
 Journey::Point Journey::toLocal(Fix p) const
@@ -86,6 +89,8 @@ bool Journey::start(int now, int deadline)
     originLon = latest.lon;
     lonScale = MetresPerDegree * std::cos(originLat * 0.01745329252f);
     route[0] = current = {};
+    elevationReady = latest.hasAltitude();
+    filtered = anchorHeight = latest.altitude;
     count = 1;
     lastGood = v.started = now;
     v.deadline = deadline;
@@ -93,6 +98,42 @@ bool Journey::start(int now, int deadline)
     previous = Signal::Good;
     sketch();
     return true;
+}
+
+void Journey::profile(Point& pos, Fix fix)
+{
+    // Store cumulative outbound descent, not net height. A valley still
+    // requires an uphill return even when its two rims are level.
+    pos.climb = descent;
+    const float step = distance(pos,current);
+    if (step < 1 || (fix.speed >= 0 && fix.speed < 0.45f)) return;
+    const float station = progress + distance(pos,route[count-1]);
+    if (!fix.hasAltitude() || fix.accuracy > 15) {
+        elevationReady = false;
+        trend = 0;
+        return;
+    }
+    if (!elevationReady) {
+        filtered = anchorHeight = fix.altitude;
+        anchorStation = station;
+        elevationReady = true;
+        return;
+    }
+    if (std::fabs(fix.altitude-filtered) > 9.f + 0.5f*step) return;
+    filtered += (fix.altitude-filtered)*0.35f;
+    const float span = station-anchorStation;
+    const float change = filtered-anchorHeight;
+    // Require a sustained slope before changing direction, then follow its
+    // extrema. Quantizing each new interval would lose both ends of a valley.
+    if (change*trend <= 0 && (span < 25 || std::fabs(change) < 4)) return;
+    if (std::fabs(change) <= span*0.45f) {
+        trend = change > 0 ? 1 : -1;
+        if (change < 0) descent -= change;
+        else ascent += change;
+    } else trend = 0;
+    anchorStation = station;
+    anchorHeight = filtered;
+    pos.climb = descent;
 }
 
 void Journey::append(Point p)
@@ -128,7 +169,7 @@ bool Journey::turn(int now)
 bool Journey::match(Point p, int now)
 {
     const float reach = std::min(300.f, 24.f + 7.f * (now - lastGood));
-    float best = 1e9f, candidate = progress;
+    float best = 1e9f, candidate = progress, climb = 0;
     for (int i = count - 1; i > 0; --i) {
         const Point& a = route[i-1];
         const Point& b = route[i];
@@ -143,13 +184,16 @@ bool Journey::match(Point p, int now)
             std::fabs(s-progress) < std::fabs(candidate-progress))) {
             best = d;
             candidate = s;
+            climb = a.climb + t*(b.climb-a.climb);
         }
     }
     v.deviation = rounded(best);
     if (best > 22.f || (v.signal == Signal::OffPath && best > 14.f)) return false;
     progress = candidate;
+    v.climb = rounded(climb);
     if (progress <= 13 && distance(p, route[0]) <= 13) {
         progress = 0;
+        v.climb = 0;
         v.leg = Leg::Home;
         v.now = now;
     }
@@ -199,6 +243,8 @@ void Journey::fix(int now, Fix p)
             v.deviation = rounded(gap);
             return;
         }
+        profile(pos,p);
+        v.climb = rounded(pos.climb);
         // Preserve a sharp corner between spaced samples. Otherwise a turn
         // halfway between breadcrumbs silently cuts metres from each leg.
         const Point& anchor = route[count-1];
@@ -269,7 +315,8 @@ Cue Journey::tick(int now)
         return v.signal == Signal::Lost ? Cue::Lost : Cue::OffPath;
     }
     v.forecast = predict(now, v.deadline, v.prefs.reserve, remaining,
-                         v.prefs.walk, v.runPace, v.leg == Leg::Back, v.prefs.finish);
+                         v.prefs.walk, v.runPace, v.leg == Leg::Back, v.prefs.finish,
+                         v.climb*ClimbCost);
     const Forecast& f = v.forecast;
     if (v.leg == Leg::Out && !runAlert && f.runSlack <= 20) {
         walkAlert = runAlert = true;

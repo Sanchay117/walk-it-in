@@ -1,0 +1,9 @@
+0 gps replay hill.csv
+0 gps fix on
+1600 click R1
+3600 click L1
+20000 screenshot climb
+20500 click L1
+21000 click L1
+22300 screenshot map
+22800 exit

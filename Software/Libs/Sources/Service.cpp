@@ -105,7 +105,7 @@ void Service::sensor(uint16_t handle, const SDK::Sensor::DataBatch& data, int no
             SDK::SensorDataParser::GpsLocation p(data[i]);
             if (p.isDataValid() && p.isCoordinatesValid() && ms - p.getTimestamp() <= 5000)
                 trip.fix(now, {p.getLatitude(), p.getLongitude(),
-                              now-speedAt <= 3 ? speedMps : -1.f, p.getPrecision()});
+                              now-speedAt <= 3 ? speedMps : -1.f, p.getPrecision(),p.getAltitude()});
             else trip.lose();
         }
     }

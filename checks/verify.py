@@ -9,7 +9,7 @@ from PIL import Image
 run = Path(sys.argv[1])
 # Cue order is part of the watch experience. In particular, a manual turn
 # must not trigger a second turn reminder while the user is heading home.
-expected = {"demo": [1, 3, 4], "live": [3, 5, 4], "detour": [3, 6, 4], "options": [], "turn": [1, 2], "plans": []}
+expected = {"demo": [1, 3, 4], "live": [3, 5, 4], "detour": [3, 6, 4], "options": [], "turn": [1, 2], "plans": [], "hill": []}
 frames = 0
 for name, wanted in expected.items():
     folder = run / name

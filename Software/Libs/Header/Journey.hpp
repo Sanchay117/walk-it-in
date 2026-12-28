@@ -34,7 +34,10 @@ struct Forecast {
 
 Forecast predict(int now, int deadline, int reserve, float metres,
                  int walkPace, int runPace, bool returning,
-                 Finish finish = Finish::WalkHome);
+                 Finish finish = Finish::WalkHome, int climbSeconds = 0);
+
+// Conservative time allowance per metre of ascent on the recorded return.
+constexpr int ClimbCost = 4;
 
 struct MapPoint { int8_t x, y; };
 struct View {
@@ -42,7 +45,7 @@ struct View {
     Preferences prefs;
     Forecast forecast;
     int runPace = 0;
-    int remaining = 0, covered = 0, deviation = 0;
+    int remaining = 0, covered = 0, deviation = 0, climb = 0;
     Leg leg = Leg::Ready;
     Signal signal = Signal::Searching;
     bool learned = false, demo = false, saved = true, stopped = false;
@@ -55,6 +58,8 @@ struct Fix {
     float lat, lon;
     float speed; // m/s, negative if unavailable
     float accuracy;
+    float altitude = -9999.f;
+    bool hasAltitude() const { return altitude >= -500 && altitude <= 9000; }
 };
 
 class Journey {
@@ -66,9 +71,12 @@ public:
     bool turn(int now);
     Cue tick(int now);
     const View& view() const { return v; }
+    const Fix& position() const { return latest; }
+    float ascentOut() const { return ascent; }
+    float descentOut() const { return descent; }
 
 private:
-    struct Point { float x, y, station; };
+    struct Point { float x, y, station; float climb = 0; };
     static constexpr int Capacity = 2048;
     Point route[Capacity]{};
     Point current{};
@@ -81,6 +89,10 @@ private:
     bool walkAlert = false, runAlert = false, walkReady = false, arrived = false;
     Signal previous = Signal::Searching;
     float originLat = 0, originLon = 0;
+    float filtered = 0, anchorHeight = 0, anchorStation = 0, ascent = 0, descent = 0;
+    bool elevationReady = false;
+    int trend = 0;
+    void profile(Point& pos, Fix fix);
     Point toLocal(Fix p) const;
     static float distance(Point a, Point b);
     void append(Point p);

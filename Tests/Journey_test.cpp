@@ -280,3 +280,45 @@ TEST(Settings, CooldownPersists)
     ASSERT_TRUE(Settings(fixture.kernel).write(p));
     EXPECT_EQ(Settings(fixture.kernel).read().finish,Finish::LastKm);
 }
+
+TEST(Elevation, ValleyKeepsClimbAndRetracingSpendsIt)
+{
+    Journey j;
+    j.reset({});
+    auto point = [&](int t,int m) {
+        j.fix(t,{0,m/111195.f,4,3,100.f-0.15f*std::min(m,400-m)});
+        j.tick(t);
+    };
+    point(0,0);
+    ASSERT_TRUE(j.start(0,1200));
+    for (int t=1; t<=100; ++t) point(t,t*4);
+    int climb = j.view().climb;
+    EXPECT_NEAR(climb,30,5);
+    EXPECT_NEAR(j.ascentOut(),30,6);
+    const auto& p = j.view().forecast;
+    EXPECT_EQ(p.walkAt,100+288+climb*ClimbCost);
+    EXPECT_LT(p.extraSeconds,predict(100,1200,2,400,720,250,false).extraSeconds);
+    ASSERT_TRUE(j.turn(100));
+    for (int t=101;t<=175;++t) point(t,(200-t)*4);
+    EXPECT_GT(j.view().climb,0);
+    EXPECT_LT(j.view().climb,climb);
+    for (int t=176;t<=200;++t) point(t,(200-t)*4);
+    EXPECT_EQ(j.view().climb,0);
+}
+
+TEST(Elevation, FlatJitterInvalidAndIsolatedSpikesDoNotChargeTime)
+{
+    Journey j;
+    j.reset({});
+    j.fix(0,{0,0,3,5,30});
+    ASSERT_TRUE(j.start(0,1200));
+    for (int t=1; t<=100; ++t) {
+        float alt = t==60 ? NAN : t==80 ? -140.f : t%2 ? 31.f : 29.f;
+        j.fix(t,{0,3*t/111195.f,3,5,alt});
+    }
+    j.tick(100);
+    EXPECT_EQ(j.view().climb,0);
+    auto f = predict(0,1200,2,1500,720,360,true,Finish::WalkHome,180);
+    EXPECT_EQ(f.runFirst,500);
+    EXPECT_EQ(f.planSlack,-180);
+}
