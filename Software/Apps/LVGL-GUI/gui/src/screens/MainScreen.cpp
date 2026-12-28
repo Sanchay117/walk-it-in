@@ -25,7 +25,8 @@ const auto& bold = poppins_semibold_20;
 const auto& title = poppins_semibold_25;
 const auto& big = poppins_semibold_30;
 
-const char* const names[] = {"Try demo", "Walk pace", "Run pace", "Buffer", "Haptics", "Finish", "Exit app"};
+const char* const names[] = {"Try demo", "Walk pace", "Run pace", "Buffer", "Haptics", "Finish",
+                             "Weekly goal", "This week", "History", "Exit app"};
 const char* const finishes[] = {"Walk home","Last 5 min","Last 1 km","Max run"};
 const char* const prompts[] = {"Walk all the way back","Walk for five minutes","Walk the last km","Run the whole way"};
 constexpr int Items = sizeof(names)/sizeof(names[0]);
@@ -57,6 +58,9 @@ void setting(char* out, int item, const Preferences& p)
     case 3: std::snprintf(out,16,"%d min",p.reserve); break;
     case 4: std::snprintf(out,16,"%s",p.buzz ? "On" : "Off"); break;
     case 5: std::snprintf(out,16,"%s",finishes[int(p.finish)]); break;
+    case 6: std::snprintf(out,16,"%d day%s",p.goal,p.goal == 1 ? "" : "s"); break;
+    case 7: std::snprintf(out,16,"View progress"); break;
+    case 8: std::snprintf(out,16,"Recent trips"); break;
     default: out[0] = 0;
     }
 }
@@ -103,9 +107,18 @@ void MainScreen::update(const View& next, Notice n)
     lv_obj_invalidate(panel);
 }
 
+void MainScreen::progress(const Progress& data)
+{
+    log = data;
+    lv_obj_invalidate(panel);
+}
+
 void MainScreen::adjust(int dir)
 {
-    if (page == Page::Menu) {
+    if (page == Page::History && log.total) {
+        cursor = (cursor-dir+log.total)%log.total;
+        model.send(Task::Browse,cursor);
+    } else if (page == Page::Menu) {
         item = (item - dir + Items) % Items;
     } else if (page == Page::Edit) {
         switch (item) {
@@ -114,11 +127,16 @@ void MainScreen::adjust(int dir)
         case 3: edit.reserve = bound(edit.reserve+dir,0,15); break;
         case 4: edit.buzz = !edit.buzz; break;
         case 5: edit.finish = Finish((int(edit.finish)+dir+4)%4); break;
+        case 6: edit.goal = bound(edit.goal+dir,1,7); break;
         default: break;
         }
     } else if (page == Page::Main && v.leg == Leg::Ready) {
         const int min = v.now/60 + v.prefs.reserve + 1;
         target = 60 * bound(target/60 + dir,min,v.now/60+720);
+    } else if (page == Page::Main && v.leg == Leg::Home && !v.demo) {
+        page = dir == 1 ? Page::Week : Page::History;
+        cursor = 0;
+        model.send(Task::Browse,0);
     } else if (page == Page::Main && v.leg != Leg::Home) {
         tab = (tab - dir + Pages) % Pages;
     }
@@ -144,10 +162,16 @@ void MainScreen::key(uint8_t k)
     notice = Notice::None;
     held = 0;
     const bool ok = k == Btn::R1;
-    if (k == Btn::L1 || k == Btn::L2) {
+    if (page == Page::End && k == Btn::L2 && !v.demo) {
+        model.send(Task::Reset);
+        page = Page::Main;
+    } else if (k == Btn::L1 || k == Btn::L2) {
         adjust(k == Btn::L1 ? 1 : -1);
+    } else if (page == Page::Week || page == Page::History) {
+        if (ok) page = page == Page::Week ? Page::History : Page::Week;
+        else page = v.leg == Leg::Home ? Page::Main : Page::Menu;
     } else if (page == Page::End) {
-        if (ok) model.send(Task::Reset);
+        if (ok) model.send(v.demo || v.covered < 25 ? Task::Reset : Task::FinishHere);
         page = Page::Main;
     } else if (page == Page::Edit) {
         if (ok) model.send(Task::Save,0,edit);
@@ -155,6 +179,11 @@ void MainScreen::key(uint8_t k)
     } else if (page == Page::Menu) {
         if (!ok) page = Page::Main;
         else if (item == 0) model.send(Task::Demo);
+        else if (item == 7 || item == 8) {
+            page = item == 7 ? Page::Week : Page::History;
+            cursor = 0;
+            model.send(Task::Browse,0);
+        }
         else if (item == Items-1) model.exitApp();
         else { page = Page::Edit; edit = v.prefs; }
     } else if (v.leg == Leg::Ready) {
@@ -176,14 +205,23 @@ void MainScreen::key(uint8_t k)
 void MainScreen::draw(Face& f) const
 {
     if (!synced) { f.logo(120,119); return; }
-    if (page == Page::Menu || page == Page::Edit) options(f);
+    if (page == Page::Week) week(f);
+    else if (page == Page::History) history(f);
+    else if (page == Page::Menu || page == Page::Edit) options(f);
     else if (page == Page::End) {
-        f.edges(false,coral,white);
-        f.text(120,43,body,v.demo ? "DEMO" : "WALK IT IN",gray,1);
-        f.text(120,84,title,v.demo ? "End demo?" : "End trip?");
-        f.text(120,114,body,"Clear this route?",gray);
-        f.pill(156,142,SELECT_KEY "  End",coral);
-        f.text(120,198,body,BACK_KEY "  Resume");
+        const bool save = !v.demo && v.covered >= 25;
+        f.edges(false,save ? mint : coral,white);
+        f.text(120,40,body,v.demo ? "DEMO" : "WALK IT IN",gray,1);
+        f.text(120,77,title,v.demo ? "End demo?" : "End trip?");
+        f.pill(119,168,save ? SELECT_KEY "  Save trip" : SELECT_KEY "  Discard",save ? mint : coral);
+        if (save) {
+#if defined(SIMULATOR)
+            f.text(120,162,body,"2  Discard",coral);
+#else
+            f.text(120,162,body,"L2  Discard",coral);
+#endif
+        } else f.text(120,162,small,v.demo ? "Demo won't save" : "Under 25 metres",gray);
+        f.text(120,195,body,BACK_KEY "  Resume");
     }
     else if (v.leg == Leg::Ready) ready(f);
     else if (v.leg == Leg::Home) finish(f);
@@ -235,8 +273,8 @@ void MainScreen::options(Face& f) const
     f.text(120,30,small,editing ? "ADJUST" : "OPTIONS",mint,2);
     if (editing) {
         f.text(120,66,bold,names[item]);
-        f.text(120,106,item == 5 ? title : poppins_semibold_40,str);
-        f.text(120,143,item == 5 ? small : body,item == 5 ? prompts[int(edit.finish)] :
+        f.text(120,106,item >= 5 ? title : poppins_semibold_40,str);
+        f.text(120,143,item == 5 ? small : body,item == 6 ? "Active days" : item == 5 ? prompts[int(edit.finish)] :
                            item == 1 ? "min/km walking" : item == 2 ? "min/km running" :
                            item == 3 ? "Before deadline" : "Vibration cues",gray);
         f.text(31,82,bold,"+");
@@ -409,16 +447,84 @@ void MainScreen::finish(Face& f) const
     distance(total,v.covered);
     const int delta = v.deadline-v.now;
     const uint32_t color = delta >= 0 ? mint : sun;
-    f.edges(false,mint,gray);
+    f.edges(!v.demo,mint,gray);
     f.logo(120,27);
-    f.text(120,53,small,v.demo ? "DEMO DONE" : "BACK HOME",color,2);
+    f.text(120,53,small,v.demo ? "DEMO DONE" : v.endedEarly ? "TRIP DONE" : "BACK HOME",color,2);
     f.text(120,93,poppins_semibold_40,when);
     const int secs = delta < 0 ? -delta : delta;
     std::snprintf(str,sizeof str,"%d:%02d %s",secs/60,secs%60,delta >= 0 ? "early" : "late");
-    f.text(120,128,bold,delta == 0 ? "On time" : str,color);
+    f.text(120,128,bold,!v.demo && !v.logged ? "Save failed" : v.endedEarly ? "Ended here" :
+           delta == 0 ? "On time" : str,!v.demo && !v.logged ? coral : color);
     const int elapsed = v.now-v.started;
     std::snprintf(str,sizeof str,"%s  /  %d:%02d",total,elapsed/60,elapsed%60);
     f.text(120,154,body,str,gray);
     f.pill(185,130,SELECT_KEY "  New",mint);
-    f.text(120,214,small,BACK_KEY "  Exit");
+    f.text(120,214,small,v.demo ? BACK_KEY "  Exit" : "Stats   " BACK_KEY "  Exit");
+}
+
+void MainScreen::week(Face& f) const
+{
+    char str[48], run[16], walk[16];
+    const auto& w = log.week;
+    f.edges(false,mint,gray);
+    f.text(120,23,small,"THIS WEEK",mint,2);
+    int active = 0;
+    for (int i=0;i<7;++i) {
+        const char day[] = {"MTWTFSS"[i],0};
+        const bool done = (w.days & (1<<i)) != 0;
+        if (done) ++active;
+        const int x = 42+26*i;
+        f.dot(x,55,11,done ? mint : forest);
+        f.text(x,55,small,day,done ? black : white);
+        if (i == log.weekday) f.bar(x,71,11,3,1,sun);
+    }
+    std::snprintf(str,sizeof str,"%d/%d days    %d/%d on time",active,v.prefs.goal,int(w.onTime),int(w.count));
+    f.text(120,88,small,str,active >= v.prefs.goal ? mint : white);
+    distance(run,w.runMetres);
+    distance(walk,w.walkMetres);
+    f.person(41,119,true);
+    f.person(138,119,false);
+    f.text(85,119,small,run,sun);
+    f.text(182,119,small,walk,mint);
+    f.line(43,142,197,142,1,line);
+    std::snprintf(str,sizeof str,"Streak %d   Best %d",log.current,log.best);
+    f.text(120,166,body,str);
+    f.text(120,201,small,SELECT_KEY " Trips   " BACK_KEY " Back",gray);
+}
+
+void MainScreen::history(Face& f) const
+{
+    char str[48], value[16], duration[12], when[6];
+    const auto& e = log.outing;
+    f.edges(log.total > 1,mint,gray);
+    if (!log.total) {
+        f.logo(120,54);
+        f.text(120,97,bold,"No trips yet");
+        f.text(120,132,body,"Save a real outing",gray);
+        f.text(120,155,body,"to see it here.",gray);
+    } else {
+        timeOfDay(when,e.time);
+        std::snprintf(str,sizeof str,"%02d/%02d  %s",int(e.date),int(e.month),when);
+        f.text(120,24,small,str,mint);
+        distance(value,e.metres());
+        pace(duration,e.elapsed);
+        std::snprintf(str,sizeof str,"%s   %s",value,duration);
+        f.text(120,53,body,str);
+        for (int row=0;row<2;++row) {
+            const int y = 88+row*32;
+            f.person(55,y,!row);
+            distance(value,row ? e.walkMetres : e.runMetres);
+            pace(duration,row ? e.walkSeconds : e.runSeconds);
+            f.text(106,y,body,value,row ? mint : sun);
+            f.text(177,y,body,duration);
+        }
+        const auto gap = e.margin < 0 ? -e.margin : e.margin;
+        pace(duration,gap);
+        std::snprintf(str,sizeof str,"%s %s",duration,e.margin < 0 ? "late" : "early");
+        f.text(120,151,body,!e.returned ? "Ended here" : e.margin == 0 ? "On time" : str,
+               !e.returned ? gray : e.margin < 0 ? sun : mint);
+        std::snprintf(str,sizeof str,"%d / %d     %d m up",log.index+1,log.total,int(e.climbed));
+        f.text(120,175,small,str,gray);
+    }
+    f.text(120,203,small,SELECT_KEY " Week   " BACK_KEY " Back");
 }

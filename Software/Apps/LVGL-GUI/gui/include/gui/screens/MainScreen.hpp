@@ -10,9 +10,12 @@ public:
     explicit MainScreen(Model&);
     lv_obj_t* root() const { return panel; }
     void update(const Walk::View&, Walk::Notice) override;
+    void progress(const Walk::Progress&) override;
 
 private:
-    enum class Page { Main, Menu, Edit, End };
+    enum class Page { Main, Menu, Edit, End, Week, History };
+    Walk::Progress log{};
+    int cursor = 0;
     Model& model;
     lv_obj_t* panel;
     Page page = Page::Main;
@@ -31,6 +34,8 @@ private:
     void options(Face&) const;
     void live(Face&) const;
     void finish(Face&) const;
+    void week(Face&) const;
+    void history(Face&) const;
     void route(Face&) const;
     void details(Face&) const;
     void plan(Face&) const;

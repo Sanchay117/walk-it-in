@@ -16,6 +16,10 @@ private:
     SDK::Kernel& kernel;
     SDK::Sensor::Connection location, speed;
     Walk::Journey trip;
+    Walk::History history;
+    Walk::Motion motion;
+    int today = -1, historyIndex = 0;
+    bool report = true, tracking = false, logged = false;
     Walk::Demo guide;
     Walk::Preferences prefs{};
     Walk::Notice notice = Walk::Notice::None;
@@ -27,5 +31,6 @@ private:
     void action(const Walk::Action& request, Walk::Settings& settings, int now);
     void sensor(uint16_t handle, const SDK::Sensor::DataBatch& data, int now);
     void post();
+    void record(int now);
     void alert(Walk::Cue cue);
 };

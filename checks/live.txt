@@ -21,4 +21,9 @@
 24800 screenshot quit
 25200 click R2
 31100 screenshot arrived
-31500 exit
+31500 click L2
+32300 screenshot history
+32600 click R1
+33200 screenshot week
+33600 click R2
+34000 exit

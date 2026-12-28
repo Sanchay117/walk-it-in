@@ -291,8 +291,19 @@ void Journey::sketch()
     v.here = plot(current);
 }
 
+bool Journey::finishHere(int now)
+{
+    if ((v.leg != Leg::Out && v.leg != Leg::Back) || v.covered < 25) return false;
+    v.leg = Leg::Home;
+    v.now = now;
+    v.forecast = {};
+    v.endedEarly = true;
+    return true;
+}
+
 Cue Journey::tick(int now)
 {
+    if (v.endedEarly) return Cue::None;
     if (v.leg != Leg::Home) v.now = now;
     if (now - lastFix > 5) lose();
     if (v.leg == Leg::Ready) return Cue::None;

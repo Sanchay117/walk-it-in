@@ -36,8 +36,14 @@ for name, wanted in expected.items():
 if json.loads((run / "plans/fs/preferences.json").read_text())["values"]["finish"] != 2:
     raise SystemExit("The selected cooldown did not persist")
 values = json.loads((run / "options/fs/preferences.json").read_text())["values"]
-if values != {"walk": 735, "run": 360, "reserve": 3, "buzz": False, "finish": 0}:
+if values != {"walk": 735, "run": 360, "reserve": 3, "buzz": False, "finish": 0, "goal": 3}:
     raise SystemExit(f"Expected edits to persist and cancelled edits to revert, got {values}")
 if (run / "demo/run-first.png").read_bytes() == (run / "demo/walk.png").read_bytes():
     raise SystemExit("No transition to walking")
 print(f"Verified {frames} native LVGL screens and saved settings.")
+
+for name in ("live", "detour"):
+    if "outing saved=1" not in (run / name / "console.log").read_text():
+        raise SystemExit(f"{name} did not save the real trip")
+if list((run / "demo/fs").glob("history-*.bin")):
+    raise SystemExit("Demo must never affect personal history")

@@ -27,6 +27,8 @@ bool Model::customMessageHandler(SDK::MessageBase* msg)
     if (screen && msg->getType() == Walk::UpdateId) {
         const auto* m = static_cast<Walk::Update*>(msg);
         screen->update(m->view, m->notice);
+    } else if (screen && msg->getType() == Walk::ProgressId) {
+        screen->progress(static_cast<Walk::Report*>(msg)->data);
     }
     return true;
 }

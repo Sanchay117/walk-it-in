@@ -12,13 +12,10 @@
 using namespace Walk;
 Service::Service(SDK::Kernel& k) : kernel(k),
     location(SDK::Sensor::Type::GPS_LOCATION,0,0),
-    speed(SDK::Sensor::Type::GPS_SPEED,0,0) {}
+    speed(SDK::Sensor::Type::GPS_SPEED,0,0), history(k.fs) {}
 
-void Service::run()
+static std::tm dateNow()
 {
-    Settings settings(kernel);
-    prefs = settings.read();
-    trip.reset(prefs);
     const std::time_t utc = std::time(nullptr);
     std::tm local{};
 #if defined(_WIN32)
@@ -26,6 +23,17 @@ void Service::run()
 #else
     localtime_r(&utc, &local);
 #endif
+    return local;
+}
+
+void Service::run()
+{
+    Settings settings(kernel);
+    prefs = settings.read();
+    trip.reset(prefs);
+    history.load();
+    const auto local = dateNow();
+    today = civilDay(local);
     const int initial = local.tm_hour*3600 + local.tm_min*60 + local.tm_sec;
     const uint32_t start = kernel.sys.getTimeMs();
     int last = -1;
@@ -47,7 +55,7 @@ void Service::run()
                 speed.disconnect();
                 return;
             case SDK::MessageType::COMMAND_APP_NOTIF_GUI_RUN:
-                visible = dirty = true;
+                visible = dirty = report = true;
                 break;
             case SDK::MessageType::EVENT_SENSOR_LAYER_DATA: {
                 auto* event = static_cast<SDK::Message::Sensor::EventData*>(message);
@@ -76,6 +84,7 @@ void Service::run()
             dirty = dirty || guide.position() != before;
         } else if (dirty) {
             alert(trip.tick(now));
+            record(now);
         }
         if (!demo) {
             if (trip.view().leg == Leg::Home) {
@@ -115,7 +124,12 @@ void Service::action(const Walk::Action& request, Settings& settings, int now)
 {
     switch (request.task) {
     case Task::Start:
-        if (!trip.start(now, request.deadline))
+        if (trip.start(now, request.deadline)) {
+            motion.start(now);
+            logged = false;
+            tracking = true;
+            historyIndex = 0;
+        } else
             notice = trip.view().signal != Signal::Good ? Notice::NoFix : Notice::TooSoon;
         break;
     case Task::Turn:
@@ -123,6 +137,7 @@ void Service::action(const Walk::Action& request, Settings& settings, int now)
             notice = trip.view().signal != Signal::Good ? Notice::NoFix : Notice::TooNear;
         break;
     case Task::Reset:
+        tracking = logged = false;
         trip.reset(prefs);
         speedAt = -100;
         demo = false;
@@ -144,8 +159,35 @@ void Service::action(const Walk::Action& request, Settings& settings, int now)
         demoStart = kernel.sys.getTimeMs();
         guide.begin(trip,prefs.buzz);
         break;
-    case Task::Sync: break;
+    case Task::Browse:
+        historyIndex = request.deadline;
+        report = true;
+        break;
+    case Task::FinishHere:
+        if (!demo && !trip.finishHere(now)) notice = Notice::TooNear;
+        break;
+    case Task::Sync: report = true; break;
     }
+}
+
+void Service::record(int now)
+{
+    const auto& v = trip.view();
+    if (now%60 == 0 || v.leg == Leg::Home) {
+        const int day = civilDay(dateNow());
+        if (day != today) { today = day; report = true; }
+    }
+    if (!tracking) return;
+    motion.sample(v,trip.position().speed);
+    if (v.leg != Leg::Home) return;
+    tracking = false;
+    auto e = motion.result(v,dateNow(),!v.endedEarly);
+    e.climbed = static_cast<int>(trip.ascentOut()+trip.descentOut()-v.climb+0.5f);
+    logged = history.add(e);
+    report = true;
+    historyIndex = 0;
+    LOG_INFO("outing saved=%d elapsed=%d run=%d walk=%d margin=%d\n",
+             int(logged),e.elapsed,e.runMetres,e.walkMetres,e.margin);
 }
 
 void Service::alert(Cue cue)
@@ -173,11 +215,19 @@ void Service::alert(Cue cue)
 
 void Service::post()
 {
+    if (report) {
+        auto summary = SDK::make_msg<Report>(kernel);
+        if (summary) {
+            summary->data = history.get(today,historyIndex);
+            if (summary.send()) report = false;
+        }
+    }
     auto message = SDK::make_msg<Update>(kernel);
     if (!message) return;
     message->view = trip.view();
     message->view.demo = demo;
     message->view.saved = saved;
+    message->view.logged = logged;
     message->notice = notice;
     if (message.send()) notice = Notice::None;
 }

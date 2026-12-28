@@ -45,6 +45,8 @@ target_include_directories(una_test_support PUBLIC
 add_executable(app-tests
     # Tests in this folder
     Journey_test.cpp
+    History_test.cpp
+    "${APP_LIBS}/Sources/History.cpp"
     # App code under test
     "${APP_LIBS}/Sources/Journey.cpp"
     "${APP_LIBS}/Sources/Demo.cpp"

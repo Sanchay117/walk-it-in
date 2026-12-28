@@ -12,6 +12,7 @@ struct Preferences {
     int reserve = 2;   // minutes
     bool buzz = true;
     Finish finish = Finish::WalkHome;
+    uint8_t goal = 3;
 };
 
 enum class Leg : uint8_t { Ready, Out, Back, Home };
@@ -49,6 +50,7 @@ struct View {
     Leg leg = Leg::Ready;
     Signal signal = Signal::Searching;
     bool learned = false, demo = false, saved = true, stopped = false;
+    bool endedEarly = false, logged = false;
     uint8_t points = 0;
     MapPoint map[40]{};
     MapPoint here{};
@@ -69,6 +71,7 @@ public:
     void lose();
     bool start(int now, int deadline);
     bool turn(int now);
+    bool finishHere(int now);
     Cue tick(int now);
     const View& view() const { return v; }
     const Fix& position() const { return latest; }
