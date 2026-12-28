@@ -25,9 +25,11 @@ const auto& bold = poppins_semibold_20;
 const auto& title = poppins_semibold_25;
 const auto& big = poppins_semibold_30;
 
-const char* const names[] = {"Try demo", "Walk pace", "Run pace", "Buffer", "Haptics", "Exit app"};
+const char* const names[] = {"Try demo", "Walk pace", "Run pace", "Buffer", "Haptics", "Finish", "Exit app"};
+const char* const finishes[] = {"Walk home","Last 5 min","Last 1 km","Max run"};
+const char* const prompts[] = {"Walk all the way back","Walk for five minutes","Walk the last km","Run the whole way"};
 constexpr int Items = sizeof(names)/sizeof(names[0]);
-constexpr int Pages = 3;
+constexpr int Pages = 4;
 
 void timeOfDay(char* out, int sec)
 {
@@ -54,6 +56,7 @@ void setting(char* out, int item, const Preferences& p)
     case 2: pace(out,p.run); break;
     case 3: std::snprintf(out,16,"%d min",p.reserve); break;
     case 4: std::snprintf(out,16,"%s",p.buzz ? "On" : "Off"); break;
+    case 5: std::snprintf(out,16,"%s",finishes[int(p.finish)]); break;
     default: out[0] = 0;
     }
 }
@@ -110,6 +113,7 @@ void MainScreen::adjust(int dir)
         case 2: edit.run = bound(edit.run+15*dir,180,540); break;
         case 3: edit.reserve = bound(edit.reserve+dir,0,15); break;
         case 4: edit.buzz = !edit.buzz; break;
+        case 5: edit.finish = Finish((int(edit.finish)+dir+4)%4); break;
         default: break;
         }
     } else if (page == Page::Main && v.leg == Leg::Ready) {
@@ -187,9 +191,10 @@ void MainScreen::draw(Face& f) const
         if (v.signal != Signal::Good && tab != 1) warning(f);
         else if (tab == 1) route(f);
         else if (tab == 2) details(f);
+        else if (tab == 3) plan(f);
         else live(f);
         f.edges(true,v.leg == Leg::Out ? mint : gray,gray);
-        for (int i=0;i<Pages;i++) f.dot(108+i*12,224,i == tab ? 4 : 2,i == tab ? white : line);
+        for (int i=0;i<Pages;i++) f.dot(120+(2*i-Pages+1)*6,224,i == tab ? 4 : 2,i == tab ? white : line);
     }
     if (notice != Notice::None) {
         const char* message = notice == Notice::NoFix ? "Wait for GPS" :
@@ -230,8 +235,9 @@ void MainScreen::options(Face& f) const
     f.text(120,30,small,editing ? "ADJUST" : "OPTIONS",mint,2);
     if (editing) {
         f.text(120,66,bold,names[item]);
-        f.text(120,106,poppins_semibold_40,str);
-        f.text(120,143,body,item == 1 ? "min/km walking" : item == 2 ? "min/km running" :
+        f.text(120,106,item == 5 ? title : poppins_semibold_40,str);
+        f.text(120,143,item == 5 ? small : body,item == 5 ? prompts[int(edit.finish)] :
+                           item == 1 ? "min/km walking" : item == 2 ? "min/km running" :
                            item == 3 ? "Before deadline" : "Vibration cues",gray);
         f.text(31,82,bold,"+");
         f.text(31,156,bold,"-");
@@ -264,15 +270,26 @@ void MainScreen::live(Face& f) const
     f.line(120,49,120,112,1,line);
     f.text(67,96,big,walk,pred.walkAt > v.deadline ? coral : white);
     f.text(174,96,big,run,pred.runAt > v.deadline ? coral : white);
-    std::snprintf(str,sizeof str,v.stopped ? "Stopped  /  %s" : "%s home",metres);
-    f.text(120,129,body,str,v.stopped ? sun : gray);
-
     const bool out = v.leg == Leg::Out;
-    const char* hint = "Room to walk";
+    const bool maxRun = v.prefs.finish == Finish::MaxRun;
+    if (out && pred.advice == Advice::Open && !v.stopped) {
+        distance(metres,pred.extraMetres);
+        std::snprintf(str,sizeof str,"%s to turn",metres);
+    } else {
+        std::snprintf(str,sizeof str,v.stopped ? "Stopped  /  %s" : "%s home",metres);
+    }
+    f.text(120,129,body,str,v.stopped ? sun : gray);
+    const char* hint = str;
     uint32_t color = mint;
     switch (pred.advice) {
-    case Advice::LastWalk: hint = "Turn to walk"; break;
-    case Advice::RunOnly: hint = "Run needed"; color = sun; break;
+    case Advice::Open: {
+        char left[12];
+        pace(left,v.stopped ? pred.planSlack : pred.extraSeconds);
+        std::snprintf(str,sizeof str,v.stopped ? "Stop %s" : "Turn in %s",left);
+        break;
+    }
+    case Advice::LastWalk: hint = v.prefs.finish == Finish::WalkHome ? "Turn to walk" : "Turn now"; break;
+    case Advice::RunOnly: hint = v.prefs.finish == Finish::WalkHome ? "Run needed" : "Shorter walk"; color = sun; break;
     case Advice::Turn: hint = "Turn now"; color = coral; break;
     case Advice::Walk: hint = "Walk it in"; break;
     case Advice::Run:
@@ -286,7 +303,36 @@ void MainScreen::live(Face& f) const
     default: break;
     }
     f.pill(163,178,hint,color);
-    f.text(120,200,body,out ? SELECT_KEY "  Turn back" : pred.advice == Advice::Run ? "then walk" : "Heading home");
+    const bool canWalk = !maxRun && pred.runFirst + 10 < v.remaining;
+    f.text(120,200,body,out ? SELECT_KEY "  Turn back" :
+           pred.advice == Advice::Run && canWalk ? "then walk" : "Heading home");
+}
+
+void MainScreen::plan(Face& f) const
+{
+    char time[12], metres[16], label[42];
+    const auto& p = v.forecast;
+    const bool out = v.leg == Leg::Out;
+    const bool achievable = p.planSlack >= 0;
+    f.text(120,25,small,v.demo ? "DEMO PLAN" : "YOUR PLAN",mint,1);
+    f.text(120,54,bold,finishes[int(v.prefs.finish)]);
+    f.line(45,74,195,74,1,line);
+    if (out) {
+        pace(time,p.extraSeconds);
+        distance(metres,p.extraMetres);
+        f.text(120,101,big,time,achievable ? white : sun);
+        std::snprintf(label,sizeof label,"%s further out",metres);
+        f.text(120,129,body,achievable ? label : "Turn back now",gray);
+    } else {
+        distance(metres,std::max(0,v.remaining-p.runFirst));
+        f.text(120,101,big,metres,mint);
+        f.text(120,129,body,"Walking finish",gray);
+    }
+    pace(time,std::max(0,p.planSlack));
+    std::snprintf(label,sizeof label,"Stop up to %s",time);
+    f.text(120,162,body,achievable ? label : "Plan overdue",achievable ? mint : sun);
+    std::snprintf(label,sizeof label,"%d min buffer",v.prefs.reserve);
+    f.text(120,191,small,label,gray);
 }
 
 void MainScreen::route(Face& f) const

@@ -72,7 +72,7 @@ case "${1:-run}" in
         save="$(mktemp -d "$UNA_ROOT/.build/WalkItIn.XXXXXX")"
         echo "Running isolated GPS scenarios in $save"
         pids=()
-        for scenario in demo live options detour turn; do
+        for scenario in demo live options detour turn plans; do
             run_case "$scenario" "$save" &
             pids+=("$!")
         done

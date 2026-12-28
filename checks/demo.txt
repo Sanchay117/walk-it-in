@@ -9,6 +9,8 @@
 16000 click L2
 17000 screenshot paces
 17300 click L2
+17700 screenshot plan
+18100 click L2
 22800 screenshot last-walk
 27700 screenshot run-back
 32000 screenshot run-first

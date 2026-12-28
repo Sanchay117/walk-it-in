@@ -7,16 +7,19 @@ const AppConfig::Field fields[] = {
     AppConfig::intField("run", 360, 180, 540),
     AppConfig::intField("reserve", 2, 0, 15),
     AppConfig::boolField("buzz", true),
+    AppConfig::intField("finish", 0, 0, 3),
 };
 }
 Settings::Settings(const SDK::Kernel& kernel) : config(kernel, "preferences.json", fields) {}
 Preferences Settings::read() const
 {
-    return {config.getInt("walk"), config.getInt("run"), config.getInt("reserve"), config.getBool("buzz")};
+    return {config.getInt("walk"), config.getInt("run"), config.getInt("reserve"),
+            config.getBool("buzz"), static_cast<Finish>(config.getInt("finish"))};
 }
 bool Settings::write(Preferences p)
 {
     return config.setInt("walk", p.walk) && config.setInt("run", p.run) &&
-           config.setInt("reserve", p.reserve) && config.setBool("buzz", p.buzz) && config.save();
+           config.setInt("reserve", p.reserve) && config.setBool("buzz", p.buzz) &&
+           config.setInt("finish", static_cast<int>(p.finish)) && config.save();
 }
 } // namespace Walk

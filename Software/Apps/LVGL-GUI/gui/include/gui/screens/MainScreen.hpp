@@ -33,5 +33,6 @@ private:
     void finish(Face&) const;
     void route(Face&) const;
     void details(Face&) const;
+    void plan(Face&) const;
     void warning(Face&) const;
 };

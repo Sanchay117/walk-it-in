@@ -9,7 +9,7 @@ from PIL import Image
 run = Path(sys.argv[1])
 # Cue order is part of the watch experience. In particular, a manual turn
 # must not trigger a second turn reminder while the user is heading home.
-expected = {"demo": [1, 3, 4], "live": [3, 5, 4], "detour": [3, 6, 4], "options": [], "turn": [1, 2]}
+expected = {"demo": [1, 3, 4], "live": [3, 5, 4], "detour": [3, 6, 4], "options": [], "turn": [1, 2], "plans": []}
 frames = 0
 for name, wanted in expected.items():
     folder = run / name
@@ -33,8 +33,10 @@ for name, wanted in expected.items():
         frames += 1
     print(f"{name} passed with {len(shots)} capture(s), cues {cues}, peak {peak.group(1)} B")
 
+if json.loads((run / "plans/fs/preferences.json").read_text())["values"]["finish"] != 2:
+    raise SystemExit("The selected cooldown did not persist")
 values = json.loads((run / "options/fs/preferences.json").read_text())["values"]
-if values != {"walk": 735, "run": 360, "reserve": 3, "buzz": False}:
+if values != {"walk": 735, "run": 360, "reserve": 3, "buzz": False, "finish": 0}:
     raise SystemExit(f"Expected edits to persist and cancelled edits to revert, got {values}")
 if (run / "demo/run-first.png").read_bytes() == (run / "demo/walk.png").read_bytes():
     raise SystemExit("No transition to walking")

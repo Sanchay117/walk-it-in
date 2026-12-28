@@ -4,11 +4,14 @@
 
 namespace Walk {
 
+enum class Finish : uint8_t { WalkHome, FiveMinutes, LastKm, MaxRun };
+
 struct Preferences {
     int walk = 720;    // seconds per km
     int run = 360;
     int reserve = 2;   // minutes
     bool buzz = true;
+    Finish finish = Finish::WalkHome;
 };
 
 enum class Leg : uint8_t { Ready, Out, Back, Home };
@@ -24,11 +27,14 @@ struct Forecast {
     int walkSlack = 0;
     int runSlack = 0;
     int runFirst = 0;  // metres to run before walking the rest
+    int planSlack = 0; // seconds left for a stop with the chosen finish
+    int extraSeconds = 0, extraMetres = 0;
     Advice advice = Advice::Open;
 };
 
 Forecast predict(int now, int deadline, int reserve, float metres,
-                 int walkPace, int runPace, bool returning);
+                 int walkPace, int runPace, bool returning,
+                 Finish finish = Finish::WalkHome);
 
 struct MapPoint { int8_t x, y; };
 struct View {
@@ -41,7 +47,7 @@ struct View {
     Signal signal = Signal::Searching;
     bool learned = false, demo = false, saved = true, stopped = false;
     uint8_t points = 0;
-    MapPoint map[48]{};
+    MapPoint map[40]{};
     MapPoint here{};
 };
 

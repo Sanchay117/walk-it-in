@@ -243,3 +243,40 @@ TEST_F(Run, FailedTurnDoesNotAddStationaryDistance)
     j.tick(50);
     EXPECT_EQ(j.view().remaining,0);
 }
+
+TEST(Plans, OutboundIncludesEveryExtraMetreOnTheWayBack)
+{
+    auto f = predict(0,1380,2,1500,720,360,false);
+    EXPECT_EQ(f.planSlack,180);
+    EXPECT_EQ(f.extraSeconds,60);
+    EXPECT_EQ(f.extraMetres,166);
+    EXPECT_EQ(predict(60,1380,2,1500,720,360,false).extraSeconds,40);
+    auto max = predict(0,1380,2,1500,720,360,false,Finish::MaxRun);
+    EXPECT_EQ(max.extraSeconds,360);
+    EXPECT_EQ(max.extraMetres,1000);
+}
+
+TEST(Plans, WalkTargetsAreLimitedByDistanceAndDeadline)
+{
+    auto last = predict(0,2000,0,1600,750,360,true,Finish::LastKm);
+    EXPECT_EQ(last.runFirst,600);
+    EXPECT_EQ(last.advice,Advice::Run);
+    auto five = predict(0,2000,0,1600,750,360,true,Finish::FiveMinutes);
+    EXPECT_EQ(five.runFirst,1200);
+    EXPECT_EQ(predict(0,2000,0,399,750,360,true,Finish::FiveMinutes).advice,Advice::Walk);
+    EXPECT_EQ(predict(0,576,0,1600,750,360,true,Finish::LastKm).runFirst,1600);
+    EXPECT_EQ(predict(0,2000,0,400,750,360,true,Finish::MaxRun).runFirst,400);
+    // Outbound extension spends 108 s to reach 1 km and 72 s on another 100 m.
+    auto cross = predict(0,828,0,900,720,360,false,Finish::LastKm);
+    EXPECT_EQ(cross.extraMetres,200);
+    EXPECT_EQ(cross.extraSeconds,72);
+}
+
+TEST(Settings, CooldownPersists)
+{
+    KernelFixture fixture;
+    Preferences p;
+    p.finish = Finish::LastKm;
+    ASSERT_TRUE(Settings(fixture.kernel).write(p));
+    EXPECT_EQ(Settings(fixture.kernel).read().finish,Finish::LastKm);
+}

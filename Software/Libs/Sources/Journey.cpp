@@ -10,7 +10,7 @@ float clamp(float x, float low, float high) { return std::max(low, std::min(x, h
 }
 
 Forecast predict(int now, int deadline, int reserve, float metres,
-                 int walkPace, int runPace, bool returning)
+                 int walkPace, int runPace, bool returning, Finish finish)
 {
     Forecast f;
     const int cutoff = deadline - reserve * 60;
@@ -18,18 +18,33 @@ Forecast predict(int now, int deadline, int reserve, float metres,
     f.runAt  = now + static_cast<int>(std::ceil(metres * runPace / 1000.f));
     f.walkSlack = cutoff - f.walkAt;
     f.runSlack = cutoff - f.runAt;
+    // An extra metre before turning costs one metre outbound AND one home.
+    // Until the requested cooldown fits, that extra trip home is walked.
+    const float wanted = finish == Finish::LastKm ? 1000.f :
+                         finish == Finish::FiveMinutes ? 300000.f / walkPace :
+                         finish == Finish::MaxRun ? 0.f : 1e9f;
+    const float walk = std::min(metres,wanted);
+    const float planned = (metres-walk)*runPace + walk*walkPace;
+    f.planSlack = cutoff-now-static_cast<int>(std::ceil(planned/1000.f));
+    const float spare = std::max(0.f,(cutoff-now)*1000.f-planned);
+    const float extension = std::min(wanted-walk,spare/(runPace+walkPace));
+    const float rest = std::max(0.f,spare-extension*(runPace+walkPace));
+    const float extra = extension + rest/(2*runPace);
+    f.extraMetres = static_cast<int>(extra);
+    f.extraSeconds = static_cast<int>(extra*runPace/1000.f);
+    f.runFirst = static_cast<int>(std::ceil(metres-walk));
     // Each km run instead of walked buys (walkPace - runPace) seconds.
     // Use the unrounded travel time so rounding up an ETA doesn't add a metre.
     if (f.walkSlack < 0 && walkPace > runPace) {
         float needed = (metres * walkPace - (cutoff - now) * 1000.f) / (walkPace - runPace);
-        f.runFirst = static_cast<int>(std::ceil(clamp(needed, 0, metres)));
+        f.runFirst = std::max(f.runFirst,static_cast<int>(std::ceil(clamp(needed, 0, metres))));
     }
     if (f.runAt > deadline) f.advice = Advice::Late;
     else if (f.runSlack < 0) f.advice = Advice::Tight;
-    else if (returning) f.advice = f.walkSlack >= 0 ? Advice::Walk : Advice::Run;
+    else if (returning) f.advice = f.runFirst == 0 ? Advice::Walk : Advice::Run;
     else if (f.runSlack <= 20) f.advice = Advice::Turn;
-    else if (f.walkSlack < 0) f.advice = Advice::RunOnly;
-    else if (f.walkSlack <= 30) f.advice = Advice::LastWalk;
+    else if (f.planSlack < 0) f.advice = Advice::RunOnly;
+    else if (f.planSlack <= 30 && finish != Finish::MaxRun) f.advice = Advice::LastWalk;
     else f.advice = Advice::Open;
     return f;
 }
@@ -224,7 +239,7 @@ void Journey::sketch()
         return {static_cast<int8_t>((p.x-(left+right)/2)*scale),
                 static_cast<int8_t>(((top+bottom)/2-p.y)*scale)};
     };
-    v.points = std::min(48, count);
+    v.points = std::min(static_cast<int>(sizeof(v.map)/sizeof(v.map[0])), count);
     for (int i = 0; i < v.points; ++i)
         v.map[i] = plot(route[i * (count-1) / std::max(1, v.points-1)]);
     v.here = plot(current);
@@ -254,19 +269,19 @@ Cue Journey::tick(int now)
         return v.signal == Signal::Lost ? Cue::Lost : Cue::OffPath;
     }
     v.forecast = predict(now, v.deadline, v.prefs.reserve, remaining,
-                         v.prefs.walk, v.runPace, v.leg == Leg::Back);
+                         v.prefs.walk, v.runPace, v.leg == Leg::Back, v.prefs.finish);
     const Forecast& f = v.forecast;
     if (v.leg == Leg::Out && !runAlert && f.runSlack <= 20) {
         walkAlert = runAlert = true;
         return Cue::RunTurn;
     }
-    if (v.leg == Leg::Out && !walkAlert && f.walkSlack <= 30) {
+    if (v.leg == Leg::Out && !walkAlert && f.planSlack <= 30 && v.prefs.finish != Finish::MaxRun) {
         walkAlert = true;
         return Cue::WalkTurn;
     }
     if (v.leg == Leg::Back) {
         if (walkReady && f.walkSlack < -15) walkReady = false;
-        if (!walkReady && f.walkSlack >= 0) {
+        if (!walkReady && f.advice == Advice::Walk) {
             walkReady = true;
             return Cue::WalkNow;
         }

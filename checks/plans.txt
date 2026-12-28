@@ -1,0 +1,17 @@
+0 gps replay turn.csv
+0 gps fix on
+600 click R2
+950 click L1
+1300 click L1
+1650 click R1
+2000 click L1
+2600 screenshot five-minutes
+2800 click L1
+3300 screenshot last-km
+3450 click R1
+3850 click R2
+4950 click R1
+6300 screenshot countdown
+6800 click L1
+7650 screenshot plan
+8300 exit
