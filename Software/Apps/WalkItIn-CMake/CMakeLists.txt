@@ -4,7 +4,7 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/build")
 
 # App configuration
 set(APP_NAME "WalkItIn")
-set(APP_TYPE "Utility")
+set(APP_TYPE "Activity")
 include(${CMAKE_CURRENT_LIST_DIR}/../Identity.cmake)
 set(APP_FILE_NAME "WalkItIn")
 set(RESOURCES_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../../../Resources")

@@ -41,6 +41,20 @@ TEST(History, LateDaysAndRepeatedDays)
     EXPECT_EQ(h.get(11).best,2);
 }
 
+TEST(History, EndingHereCountsAsActivityButDoesNotEarnOnTimeCredit)
+{
+    KernelFixture k;
+    History h(k.fileSystem);
+    auto e = trip(4);
+    e.returned = 0;
+    ASSERT_TRUE(h.add(e));
+    const auto row = h.get(4);
+    EXPECT_EQ(row.week.count,1);
+    EXPECT_EQ(row.week.days,1);
+    EXPECT_EQ(row.week.onTime,0);
+    EXPECT_EQ(row.current,1);
+}
+
 TEST(History, SundayToMondayAndNewYear)
 {
     KernelFixture k;

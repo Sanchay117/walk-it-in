@@ -13,6 +13,7 @@ struct Preferences {
     bool buzz = true;
     Finish finish = Finish::WalkHome;
     uint8_t goal = 3;
+    bool fit = false;
 };
 
 enum class Leg : uint8_t { Ready, Out, Back, Home };
@@ -50,7 +51,7 @@ struct View {
     Leg leg = Leg::Ready;
     Signal signal = Signal::Searching;
     bool learned = false, demo = false, saved = true, stopped = false;
-    bool endedEarly = false, logged = false;
+    bool endedEarly = false, logged = false, fitSaved = false;
     uint8_t points = 0;
     MapPoint map[40]{};
     MapPoint here{};
@@ -75,6 +76,9 @@ public:
     Cue tick(int now);
     const View& view() const { return v; }
     const Fix& position() const { return latest; }
+    bool freshPosition() const {
+        return lastFix == v.now && (v.signal == Signal::Good || v.signal == Signal::OffPath);
+    }
     float ascentOut() const { return ascent; }
     float descentOut() const { return descent; }
 

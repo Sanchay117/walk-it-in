@@ -1,7 +1,7 @@
 {
   "manifest_version": 1,
   "type": [
-    "utility"
+    "activity"
   ],
   "name": "Walk It In",
   "icon": "Resources/icon_60x60.png",
@@ -10,15 +10,15 @@
   "requiredHardware": [
     "GPS"
   ],
-  "description": "Set a time to get back and compare running and walking arrival times along your trail. Get a buzz when it is time to turn and see how far to run before walking the rest.",
+  "description": "Choose a home time and walking finish. See when to turn, how much climbing is left and when you can walk. Track weekly streaks and optionally save your GPS workout as a FIT file.",
   "id": "94F20590A1BD1729",
-  "supportsLaps": false,
-  "supportsDistance": false,
-  "supportsTrack": false,
+  "supportsLaps": true,
+  "supportsDistance": true,
+  "supportsTrack": true,
   "supportsHeartbeat": false,
-  "supportsElevation": false,
+  "supportsElevation": true,
   "supportsStep": false,
-  "supportsSpeed": "none",
+  "supportsSpeed": "pace",
   "customMeasures": [],
   "stravaExport": false,
   "minKernelVersion": "1.4.0"

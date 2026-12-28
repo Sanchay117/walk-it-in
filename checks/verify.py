@@ -5,11 +5,16 @@ import re
 import sys
 
 from PIL import Image
+from fit_verifier import verify_activity
 
 run = Path(sys.argv[1])
 # Cue order is part of the watch experience. In particular, a manual turn
 # must not trigger a second turn reminder while the user is heading home.
-expected = {"demo": [1, 3, 4], "live": [3, 5, 4], "detour": [3, 6, 4], "options": [], "turn": [1, 2], "plans": [], "hill": []}
+expected = {
+    "demo": [1, 3, 4], "live": [3, 5, 4], "detour": [3, 6, 4],
+    "options": [], "turn": [1, 2], "plans": [], "hill": [],
+    "fit": [3, 4], "restore": [], "manual": [], "discard": [],
+}
 frames = 0
 for name, wanted in expected.items():
     folder = run / name
@@ -36,14 +41,29 @@ for name, wanted in expected.items():
 if json.loads((run / "plans/fs/preferences.json").read_text())["values"]["finish"] != 2:
     raise SystemExit("The selected cooldown did not persist")
 values = json.loads((run / "options/fs/preferences.json").read_text())["values"]
-if values != {"walk": 735, "run": 360, "reserve": 3, "buzz": False, "finish": 0, "goal": 3}:
+if values != {"walk": 735, "run": 360, "reserve": 3, "buzz": False, "finish": 0, "goal": 3, "fit": False}:
     raise SystemExit(f"Expected edits to persist and cancelled edits to revert, got {values}")
 if (run / "demo/run-first.png").read_bytes() == (run / "demo/walk.png").read_bytes():
     raise SystemExit("No transition to walking")
 print(f"Verified {frames} native LVGL screens and saved settings.")
 
-for name in ("live", "detour"):
+for name in ("live", "detour", "manual"):
     if "outing saved=1" not in (run / name / "console.log").read_text():
         raise SystemExit(f"{name} did not save the real trip")
-if list((run / "demo/fs").glob("history-*.bin")):
-    raise SystemExit("Demo must never affect personal history")
+for name in ("demo", "options", "discard"):
+    if list((run / name / "fs").glob("history-*.bin")):
+        raise SystemExit(f"{name} must not affect personal history")
+for name in expected.keys() - {"fit"}:
+    if list((run / name / "fs").rglob("*.fit")):
+        raise SystemExit(f"{name} left an unexpected GPS file")
+for name in ("fit", "discard"):
+    if not json.loads((run / name / "fs/preferences.json").read_text())["values"]["fit"]:
+        raise SystemExit(f"{name} did not enable recording")
+if json.loads((run / "fit/fs/preferences.json").read_text())["values"]["goal"] != 4:
+    raise SystemExit("Weekly goal did not persist")
+verify_activity(run / "fit")
+for before, after in [("splits", "restored"), ("week", "week")]:
+    with Image.open(run / f"fit/{before}.png") as original, Image.open(run / f"restore/{after}.png") as restored:
+        if original.tobytes() != restored.tobytes():
+            raise SystemExit(f"{before} changed after a full simulator restart")
+print("History and weekly goal restored after restart. No demo or discarded trips saved.")

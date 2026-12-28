@@ -12,7 +12,7 @@
 using namespace Walk;
 Service::Service(SDK::Kernel& k) : kernel(k),
     location(SDK::Sensor::Type::GPS_LOCATION,0,0),
-    speed(SDK::Sensor::Type::GPS_SPEED,0,0), history(k.fs) {}
+    speed(SDK::Sensor::Type::GPS_SPEED,0,0), history(k.fs), fit(k) {}
 
 static std::tm dateNow()
 {
@@ -32,6 +32,7 @@ void Service::run()
     prefs = settings.read();
     trip.reset(prefs);
     history.load();
+    fit.recover();
     const auto local = dateNow();
     today = civilDay(local);
     const int initial = local.tm_hour*3600 + local.tm_min*60 + local.tm_sec;
@@ -126,6 +127,8 @@ void Service::action(const Walk::Action& request, Settings& settings, int now)
     case Task::Start:
         if (trip.start(now, request.deadline)) {
             motion.start(now);
+            fitSaved = false;
+            if (prefs.fit && !fit.begin()) notice = Notice::FitFailed;
             logged = false;
             tracking = true;
             historyIndex = 0;
@@ -137,6 +140,7 @@ void Service::action(const Walk::Action& request, Settings& settings, int now)
             notice = trip.view().signal != Signal::Good ? Notice::NoFix : Notice::TooNear;
         break;
     case Task::Reset:
+        fit.discard();
         tracking = logged = false;
         trip.reset(prefs);
         speedAt = -100;
@@ -178,11 +182,20 @@ void Service::record(int now)
         if (day != today) { today = day; report = true; }
     }
     if (!tracking) return;
-    motion.sample(v,trip.position().speed);
+    // A clock tick can arrive before this second's GPS event. Do not
+    // integrate last second's speed a second time while waiting for it.
+    if (trip.freshPosition() || v.signal != Signal::Good)
+        motion.sample(v,trip.position().speed);
+    fit.sample(trip);
     if (v.leg != Leg::Home) return;
     tracking = false;
     auto e = motion.result(v,dateNow(),!v.endedEarly);
     e.climbed = static_cast<int>(trip.ascentOut()+trip.descentOut()-v.climb+0.5f);
+    if (prefs.fit) {
+        fitSaved = fit.finish(trip);
+        e.fitSaved = fitSaved;
+        if (!fitSaved) notice = Notice::FitFailed;
+    }
     logged = history.add(e);
     report = true;
     historyIndex = 0;
@@ -228,6 +241,7 @@ void Service::post()
     message->view.demo = demo;
     message->view.saved = saved;
     message->view.logged = logged;
+    message->view.fitSaved = fitSaved;
     message->notice = notice;
     if (message.send()) notice = Notice::None;
 }

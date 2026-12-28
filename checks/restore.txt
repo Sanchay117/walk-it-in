@@ -1,0 +1,8 @@
+600 click R2
+1000 click L1
+1400 click L1
+1800 click R1
+2650 screenshot restored
+3000 click R1
+3700 screenshot week
+4000 exit

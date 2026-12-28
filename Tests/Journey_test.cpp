@@ -45,6 +45,22 @@ struct Run : testing::Test {
     }
 };
 
+TEST_F(Run, RecordingIgnoresOldOrRejectedGps)
+{
+    j.tick(0);
+    EXPECT_TRUE(j.freshPosition());
+    j.tick(1);
+    EXPECT_FALSE(j.freshPosition());
+    pos(1,3);
+    EXPECT_TRUE(j.freshPosition());
+    j.lose();
+    EXPECT_FALSE(j.freshPosition());
+    pos(2,200);
+    j.tick(2);
+    EXPECT_EQ(j.view().signal,Signal::Gap);
+    EXPECT_FALSE(j.freshPosition());
+}
+
 TEST_F(Run, FollowsBendsRatherThanTheChord)
 {
     for (int i = 1; i <= 25; ++i) pos(i, 4*i);

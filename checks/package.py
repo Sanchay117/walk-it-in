@@ -25,8 +25,8 @@ if f"{ident:016X}" != manifest["id"] or name.rstrip(b"\x00").decode() != manifes
     raise SystemExit("Watch image name or app ID differs from the manifest")
 if f"{ver >> 16}.{(ver >> 8) & 255}.{ver & 255}" != manifest["appVersion"].split("-")[0]:
     raise SystemExit("Unexpected version in the firmware header")
-if manifest["type"] != ["utility"] or flags != 1:
-    raise SystemExit("Expected a UNA utility")
+if manifest["type"] != ["activity"] or flags != 0:
+    raise SystemExit("Expected a UNA activity")
 if (normal, small) != (3600, 900):
     raise SystemExit("Bad launcher icon sizes")
 offset = header.size + normal + small

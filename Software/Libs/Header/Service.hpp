@@ -2,6 +2,7 @@
 
 #include "Commands.hpp"
 #include "Demo.hpp"
+#include "Recording.hpp"
 #include "AppConfigFields.hpp"
 #include "SDK/Kernel/KernelProviderService.hpp"
 #include "SDK/SensorLayer/SensorConnection.hpp"
@@ -18,6 +19,8 @@ private:
     Walk::Journey trip;
     Walk::History history;
     Walk::Motion motion;
+    Walk::Recording fit;
+    bool fitSaved = false;
     int today = -1, historyIndex = 0;
     bool report = true, tracking = false, logged = false;
     Walk::Demo guide;
