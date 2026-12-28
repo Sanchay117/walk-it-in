@@ -18,8 +18,12 @@ struct Preferences {
 
 enum class Leg : uint8_t { Ready, Out, Back, Home };
 enum class Signal : uint8_t { Good, Searching, Lost, Gap, OffPath };
-enum class Cue : uint8_t { None, WalkTurn, RunTurn, WalkNow, Arrived, Lost, OffPath };
+enum class Cue : uint8_t { None, WalkTurn, RunTurn, WalkNow, Arrived, Lost, OffPath, RunAgain };
 enum class Advice : uint8_t { Open, LastWalk, RunOnly, Turn, Walk, Run, Tight, Late };
+enum class PaceSource : uint8_t { Set, Learning, Live, Recent };
+
+// Use the same rule for ETA calibration and workout splits.
+bool runningSample(const Preferences& prefs, float speed);
 
 // All timestamps are seconds from the local midnight at launch. Never wrap
 // an internal deadline at midnight. Only the renderer folds times to 24h.
@@ -50,6 +54,7 @@ struct View {
     int remaining = 0, covered = 0, deviation = 0, climb = 0;
     Leg leg = Leg::Ready;
     Signal signal = Signal::Searching;
+    PaceSource runSource = PaceSource::Set;
     bool learned = false, demo = false, saved = true, stopped = false;
     bool endedEarly = false, logged = false, fitSaved = false;
     uint8_t points = 0;
@@ -94,6 +99,8 @@ private:
     int samples = 0, count = 0, lastFix = -100, lastGood = -100;
     int lastSpeed = -100;
     bool walkAlert = false, runAlert = false, walkReady = false, arrived = false;
+    int changeSince = -1;
+    bool runAgain = false;
     Signal previous = Signal::Searching;
     float originLat = 0, originLon = 0;
     float filtered = 0, anchorHeight = 0, anchorStation = 0, ascent = 0, descent = 0;

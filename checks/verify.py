@@ -13,7 +13,7 @@ run = Path(sys.argv[1])
 expected = {
     "demo": [1, 3, 4], "live": [3, 5, 4], "detour": [3, 6, 4],
     "options": [], "turn": [1, 2], "plans": [], "hill": [],
-    "fit": [3, 4], "restore": [], "manual": [], "discard": [],
+    "fit": [3, 4], "restore": [], "manual": [], "discard": [], "drift": [],
 }
 frames = 0
 for name, wanted in expected.items():
@@ -50,7 +50,7 @@ print(f"Verified {frames} native LVGL screens and saved settings.")
 for name in ("live", "detour", "manual"):
     if "outing saved=1" not in (run / name / "console.log").read_text():
         raise SystemExit(f"{name} did not save the real trip")
-for name in ("demo", "options", "discard"):
+for name in ("demo", "options", "discard", "drift"):
     if list((run / name / "fs").glob("history-*.bin")):
         raise SystemExit(f"{name} must not affect personal history")
 for name in expected.keys() - {"fit"}:
@@ -61,6 +61,8 @@ for name in ("fit", "discard"):
         raise SystemExit(f"{name} did not enable recording")
 if json.loads((run / "fit/fs/preferences.json").read_text())["values"]["goal"] != 4:
     raise SystemExit("Weekly goal did not persist")
+if (run / "drift/empty.png").read_bytes() != (run / "discard/empty.png").read_bytes():
+    raise SystemExit("A stationary trip must lead back to an empty history")
 verify_activity(run / "fit")
 for before, after in [("splits", "restored"), ("week", "week")]:
     with Image.open(run / f"fit/{before}.png") as original, Image.open(run / f"restore/{after}.png") as restored:

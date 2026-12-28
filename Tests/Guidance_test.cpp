@@ -1,0 +1,147 @@
+#include "Journey.hpp"
+#include "History.hpp"
+#include "AppConfigFields.hpp"
+#include "KernelTestDoubles.hpp"
+#include <gtest/gtest.h>
+using namespace Walk;
+using SDK::TestSupport::KernelFixture;
+
+namespace {
+void fix(Journey& j, int t, float distance, float speed, float accuracy=3)
+{
+    j.fix(t, {0,distance/111195.f,speed,accuracy,30});
+}
+}
+
+TEST(Calibration, TurnInTimeAtSlowAndFastPaces)
+{
+    for (float speed : {1.2f, 1.5f, 1.8f, 2.f, 2.8f, 4.f, 5.f}) {
+        SCOPED_TRACE(speed);
+        Journey j;
+        Preferences p;
+        p.finish=Finish::MaxRun;
+        j.reset(p);
+        fix(j,0,0,speed);
+        ASSERT_TRUE(j.start(0,2400));
+        int turn=0;
+        for (int t=1; t<2400; ++t) {
+            fix(j,t,speed*t,speed);
+            if (j.tick(t)==Cue::RunTurn) { turn=t; break; }
+        }
+        ASSERT_GT(turn,0);
+        EXPECT_EQ(j.view().runSource,PaceSource::Live);
+        EXPECT_NEAR(j.view().runPace,1000.f/speed,1);
+        const int expected=j.view().forecast.runAt;
+        ASSERT_TRUE(j.turn(turn));
+        for (int t=turn+1; t<=2*turn; ++t) {
+            fix(j,t,speed*(2*turn-t),speed);
+            j.tick(t);
+            if (j.view().leg==Leg::Home) break;
+        }
+        ASSERT_EQ(j.view().leg,Leg::Home);
+        EXPECT_NEAR(j.view().now,expected,14);
+        EXPECT_LE(j.view().now,2400-120);
+    }
+}
+
+TEST(Calibration, MixedTripLearnsSlowJogAndIgnoresWalkingOrPoorFixes)
+{
+    Journey j;
+    j.reset({});
+    fix(j,0,0,0);
+    ASSERT_TRUE(j.start(0,2000));
+    for(int t=1;t<=12;++t) { fix(j,t,t*1.2f,1.2f); j.tick(t); }
+    EXPECT_EQ(j.view().runSource,PaceSource::Set);
+    for(int t=13;t<=24;++t) { fix(j,t,14.4f+(t-12)*1.8f,1.8f); j.tick(t); }
+    EXPECT_EQ(j.view().runSource,PaceSource::Live);
+    EXPECT_EQ(j.view().runPace,556);
+    for(int t=25;t<=45;++t) { fix(j,t,36+(t-24)*3.f,3.f,25); j.tick(t); }
+    EXPECT_EQ(j.view().runSource,PaceSource::Recent);
+    EXPECT_EQ(j.view().runPace,556);
+    fix(j,46,102,3);
+    j.tick(46);
+    EXPECT_EQ(j.view().runSource,PaceSource::Learning);
+    EXPECT_EQ(j.view().runPace,556);
+    Motion m;
+    m.start(0);
+    View v;
+    v.signal=Signal::Good;
+    for(int t=1;t<=10;++t) {
+        v.now=t;
+        v.covered=int(1.8f*t);
+        m.sample(v,1.8f);
+    }
+    EXPECT_EQ(m.result(v,{},true).runMetres,18);
+}
+
+TEST(Calibration, SlowPaceCanBeSavedWithoutReversingWalkAndRun)
+{
+    KernelFixture k;
+    Preferences p;
+    p.run=555;
+    ASSERT_TRUE(Settings(k.kernel).write(p));
+    EXPECT_EQ(Settings(k.kernel).read().run,555);
+    p.run=p.walk;
+    EXPECT_FALSE(Settings(k.kernel).write(p));
+    EXPECT_EQ(Settings(k.kernel).read().run,555);
+}
+
+TEST(Drift, StationaryPositionDoesNotGrantDistanceOrActivity)
+{
+    Journey j;
+    Motion motion;
+    motion.start(0);
+    j.reset({});
+    fix(j,0,0,0);
+    ASSERT_TRUE(j.start(0,1800));
+    for(int t=1;t<=60;++t) {
+        int k=t%20;
+        fix(j,t,(k<=10?k:20-k)*1.4f,0,15);
+        j.tick(t);
+        motion.sample(j.view(),0);
+        EXPECT_EQ(j.view().covered,0);
+    }
+    EXPECT_FALSE(j.turn(60));
+    EXPECT_FALSE(j.finishHere(60));
+    View bogus=j.view();
+    bogus.covered=52;
+    auto result=motion.result(bogus,{},false);
+    EXPECT_EQ(result.metres(),0);
+    KernelFixture k;
+    History h(k.fileSystem);
+    EXPECT_FALSE(h.add(result));
+    EXPECT_EQ(h.get(0).current,0);
+    for(int t=61;t<=110;++t) { fix(j,t,(t-60)*0.8f,0.8f); j.tick(t); }
+    EXPECT_NEAR(j.view().covered,40,1);
+    ASSERT_TRUE(j.turn(110));
+    fix(j,111,27,0);
+    j.tick(111);
+    EXPECT_NEAR(j.view().remaining,40,1);
+}
+
+TEST(Cues, WarnOnceAfterAStopAndRearmAfterSustainedRecovery)
+{
+    Journey j;
+    j.reset({});
+    fix(j,0,0,0);
+    ASSERT_TRUE(j.start(0,1210));
+    for(int t=1;t<=360;++t) { fix(j,t,t*1000.f/360,1000.f/360); j.tick(t); }
+    ASSERT_TRUE(j.turn(360));
+    ASSERT_EQ(j.tick(360),Cue::WalkNow);
+    int warnings=0;
+    for(int t=361;t<=540;++t) {
+        fix(j,t,1000,0);
+        auto c=j.tick(t);
+        if (c==Cue::RunAgain) ++warnings;
+        if (t<=373) EXPECT_EQ(c,Cue::None);
+        EXPECT_EQ(j.tick(t),Cue::None);
+    }
+    EXPECT_EQ(warnings,1);
+    EXPECT_EQ(j.view().forecast.runFirst,473);
+    int walks=0;
+    for(int t=541;t<=710;++t) {
+        fix(j,t,1000-(t-540)*4,4);
+        if (j.tick(t)==Cue::WalkNow) ++walks;
+    }
+    EXPECT_EQ(walks,1);
+}

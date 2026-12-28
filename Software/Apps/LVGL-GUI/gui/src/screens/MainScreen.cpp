@@ -123,8 +123,8 @@ void MainScreen::adjust(int dir)
         item = (item - dir + Items) % Items;
     } else if (page == Page::Edit) {
         switch (item) {
-        case 1: edit.walk = bound(edit.walk+15*dir,600,1200); break;
-        case 2: edit.run = bound(edit.run+15*dir,180,540); break;
+        case 1: edit.walk = bound(edit.walk+15*dir,std::max(600,edit.run+15),1200); break;
+        case 2: edit.run = bound(edit.run+15*dir,180,edit.walk-15); break;
         case 3: edit.reserve = bound(edit.reserve+dir,0,15); break;
         case 4: edit.buzz = !edit.buzz; break;
         case 5: edit.finish = Finish((int(edit.finish)+dir+4)%4); break;

@@ -59,7 +59,8 @@ void Journey::reset(Preferences prefs)
     spacing = 6;
     progress = runningSpeed = 0;
     lastSpeed = lastFix = lastGood = -100;
-    walkAlert = runAlert = walkReady = arrived = false;
+    walkAlert = runAlert = walkReady = arrived = runAgain = false;
+    changeSince = -1;
     previous = Signal::Searching;
     current = {};
     elevationReady = false;
@@ -200,20 +201,31 @@ bool Journey::match(Point p, int now)
     return true;
 }
 
+bool runningSample(const Preferences& prefs, float speed)
+{
+    // Max run is an explicit intention to run the entire route. For mixed
+    // outings allow slow jogs above walking speed, including close manual paces.
+    if (prefs.finish == Finish::MaxRun) return speed >= 0.6f;
+    const float midway = 2000.f / (prefs.walk + prefs.run);
+    return speed >= std::min(1.75f, std::min(1100.f/prefs.walk, midway));
+}
+
 void Journey::updateSpeed(int now, float speed)
 {
-    // Only moving running samples update the running projection. Waiting at
-    // lights still spends real time. Walking has an independent target pace.
-    if (now == lastSpeed || !(speed >= 2.0f && speed <= 6.7f) ||
-        speed < 1100.f / v.prefs.walk) return;
+    if (now == lastSpeed || latest.accuracy > 15 || !(speed <= 6.7f) ||
+        !runningSample(v.prefs,speed)) return;
+    // Recalibrate after a long pause. Retain the previous estimate until
+    // enough new samples arrive, and identify its source on the watch.
+    if (now - lastSpeed > 15) samples = 0;
     lastSpeed = now;
-    ++samples;
-    const int n = std::min(samples, 30);
-    runningSpeed += (speed - runningSpeed) / n;
-    if (samples >= 10) {
-        v.runPace = std::min(v.prefs.walk - 30, rounded(1000.f / runningSpeed));
-        v.learned = true;
-    }
+    samples = std::min(10, samples+1);
+    runningSpeed += (speed - runningSpeed) / samples;
+    const int measured = rounded(1000.f / runningSpeed);
+    // Accept slower estimates early. Avoid promising extra time on a sprint
+    // or a single bad sample. A full ten seconds unlocks faster estimates.
+    if (samples >= 10 || (samples >= 3 && measured > v.runPace))
+        v.runPace = measured;
+    v.learned = samples >= 10;
 }
 
 void Journey::lose()
@@ -234,6 +246,14 @@ void Journey::fix(int now, Fix p)
     latest = p;
     if (v.leg == Leg::Ready) { v.signal = Signal::Good; return; }
     Point pos = toLocal(p);
+    const bool stopped = p.speed >= 0 && p.speed < 0.45f;
+    // Freeze both legs while stationary. Use new fixes for signal status,
+    // but don't move the route's tail, match progress or trigger arrival.
+    if (stopped && v.signal == Signal::Good && distance(pos,current) <= 35.f) {
+        v.stopped = true;
+        lastGood = now;
+        return;
+    }
     if (v.leg == Leg::Out) {
         // Never bridge a GPS outage with a fictitious straight-line shortcut.
         const float gap = distance(pos, current);
@@ -254,8 +274,7 @@ void Journey::fix(int now, Fix p)
         if (before >= spacing*0.5f && gap >= 2 && p.speed >= 1 &&
             dot < 0.5f*before*gap) append(current);
         const float delta = distance(route[count-1], pos);
-        if (delta >= spacing && !(p.speed >= 0 && p.speed < 0.45f && delta < 12))
-            append(pos);
+        if (delta >= spacing) append(pos);
     } else if (!match(pos, now)) {
         v.signal = Signal::OffPath;
         current = pos;
@@ -263,7 +282,7 @@ void Journey::fix(int now, Fix p)
         return;
     }
     v.signal = Signal::Good;
-    v.stopped = p.speed >= 0 && p.speed < 0.45f;
+    v.stopped = stopped;
     lastGood = now;
     current = pos;
     updateSpeed(now, p.speed);
@@ -320,8 +339,12 @@ Cue Journey::tick(int now)
     }
     const Signal was = previous;
     previous = v.signal;
+    v.runSource = !samples ? PaceSource::Set :
+                  now-lastSpeed > 5 ? PaceSource::Recent :
+                  v.learned ? PaceSource::Live : PaceSource::Learning;
     if (v.signal != Signal::Good) {
         v.forecast = {};
+        changeSince = -1;
         if (was != Signal::Good) return Cue::None;
         return v.signal == Signal::Lost ? Cue::Lost : Cue::OffPath;
     }
@@ -338,10 +361,24 @@ Cue Journey::tick(int now)
         return Cue::WalkTurn;
     }
     if (v.leg == Leg::Back) {
-        if (walkReady && f.walkSlack < -15) walkReady = false;
-        if (!walkReady && f.advice == Advice::Walk) {
+        // The return plan can change after a stop. Require a sustained
+        // reversal and a meaningful deficit before interrupting the walker.
+        const bool walking = f.advice == Advice::Walk;
+        if (walking == walkReady) {
+            changeSince = -1;
+            return Cue::None;
+        }
+        if (changeSince < 0) changeSince = now;
+        if (walking && (!runAgain || now-changeSince >= 5)) {
             walkReady = true;
+            changeSince = -1;
             return Cue::WalkNow;
+        }
+        if (!walking && now-changeSince >= 3 && (f.walkSlack <= -5 || f.runFirst >= 15)) {
+            walkReady = false;
+            runAgain = true;
+            changeSince = -1;
+            return Cue::RunAgain;
         }
     }
     return Cue::None;

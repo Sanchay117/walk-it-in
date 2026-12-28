@@ -216,6 +216,7 @@ void Service::alert(Cue cue)
     case Cue::WalkTurn: effect = Buzz::Effect::STRONG_BUZZ_100; break;
     case Cue::RunTurn: effect = Buzz::Effect::ALERT_1000MS_100; break;
     case Cue::WalkNow: effect = Buzz::Effect::DOUBLE_CLICK_100; break;
+    case Cue::RunAgain: effect = Buzz::Effect::ALERT_750MS_100; break;
     case Cue::Arrived: effect = Buzz::Effect::PULSING_MEDIUM_1_100; break;
     case Cue::Lost:
     case Cue::OffPath: effect = Buzz::Effect::LONG_DOUBLE_SHARP_CLICK_STRONG_1_100; break;

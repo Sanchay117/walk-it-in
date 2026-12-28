@@ -33,7 +33,7 @@ void Motion::sample(const View& v, float speed)
     if (dt > 5 || v.signal != Signal::Good) return;
     if (speed < 0 || speed > 8 || !std::isfinite(speed))
         speed = std::min(8.f,static_cast<float>(delta)/dt);
-    if (speed >= 2.f) {
+    if (runningSample(v.prefs,speed)) {
         run += speed*dt;
         runTime += dt;
     } else if (speed >= 0.45f) {
@@ -56,7 +56,7 @@ Outing Motion::result(const View& v, const std::tm& local, bool returned) const
     e.walkSeconds = walkTime;
     // Apportion route metres by the integrated speed of each gait. Route
     // matching and Doppler speed are independent and can disagree slightly.
-    const int metres = std::max(0,v.covered);
+    const int metres = run+walk > 0 ? std::max(0,v.covered) : 0;
     e.runMetres = run+walk > 0 ? static_cast<int>(metres*run/(run+walk)+0.5f) : 0;
     e.walkMetres = metres-e.runMetres;
     return e;
