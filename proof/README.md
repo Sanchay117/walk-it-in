@@ -1,15 +1,23 @@
 # Walk It In verification
 
-The screenshots here are native 240 x 240 LVGL frames captured on Apple Silicon using UNA SDK `1b8994f`. The SDK supplies the GPS samples, clock, button events and haptic device in the simulator. No physical watch was connected.
+[Recorded results](verification.txt) cover 27 C++ tests and 11 native LVGL scenarios on an Apple Silicon Mac. The 59 captures are 240 x 240 simulator frames. The screenshots below are a selection. GPS readings and button presses are synthetic.
 
-| Scenario | What to check |
+| Scenario | What to look for |
 | --- | --- |
-| [Guided trip](../checks/demo.txt) | At the crossing, compare [07:58 walking and 07:49 running](last-walk.png). After waiting, [run 500 m](run-first.png), [switch to walking](walk.png) and [finish early](done.png). |
-| [Manual return](../checks/live.txt) | Change the deadline by eleven minutes, reject an early turn, accept a turn on the trail, [lose GPS](lost.png), recover, cancel the end prompt and [arrive](arrived.png). |
-| [Detour](../checks/detour.txt) | [Hide estimates](off-route.png), show the position relative to the trail and [restore estimates](rejoined.png). |
-| [Preferences](../checks/options.txt) | Block a start without a fix. Save 12:15 walking, cancel the running edit, save a three-minute buffer and mute alerts. |
-| [Running limit](../checks/turn.txt) | Play the two different turn alerts once each. Check [the running cutoff](running-limit.png). |
+| [Guided trip](../checks/demo.txt) | At the crossing, compare [07:58 walking with 07:49 running](last-walk.png). After waiting, [run 500 m](run-first.png), [switch to walking](walk.png) and [finish early](done.png). |
+| [Manual turn](../checks/live.txt) | Change the deadline by eleven minutes, reject a turn before 25 m, accept a later turn, [lose GPS](lost.png), recover, cancel the end prompt and [arrive](arrived.png). |
+| [Detour](../checks/detour.txt) | [Hide estimates](off-route.png), show the [position relative to the trail](detour.png) and [restore estimates](rejoined.png). |
+| [Preferences](../checks/options.txt) | Block a start without GPS. Save [12:15 walking](walk-pace.png), cancel the running edit, save a [three-minute buffer](buffer.png) and [mute alerts](haptics.png). |
+| [Running limit](../checks/turn.txt) | Request each turn alert once and show the [running cutoff](running-limit.png). |
+| [Finish choices](../checks/plans.txt) | Browse [five minutes](five-minutes.png), save [the final kilometre](last-km.png) and compare the [countdown](countdown.png) with the [stop allowance](plan.png). |
+| [Hills](../checks/hill.txt) | A downhill outbound segment adds [time for a climb](climb.png) back to the start. |
+| [Recording](../checks/fit.txt) | Set a [four-day goal](goal.png), [enable FIT](export.png) and save a [two-lap workout](summary.png). Compare [run and walk splits](history.png) with [weekly progress](week.png). |
+| [Restart](../checks/restore.txt) | Start a new process with the saved filesystem. Compare both the trip and weekly screens pixel by pixel. |
+| [End early](../checks/manual.txt) | Save from the [end prompt](end.png). The [partial outing](partial.png) adds an active day without on-time credit. |
+| [Discard](../checks/discard.txt) | With FIT enabled, discard a trip longer than 25 m. Check the [empty history](empty.png) and absence of FIT files. |
 
-[Check results](verification.txt) include the unit tests, simulator exit codes, memory peaks, native launcher checks and package identity. The unit suite was also run with AddressSanitizer and UndefinedBehaviorSanitizer. The simulator records the vibration effect requests. Verify their strength and distinctness on a watch before release.
+Run `./walk.sh check` and `./walk.sh watch` from the project root. Live scenarios use the local clock, so times and distances can vary. The [simulator checks](../checks/verify.py) inspect frames, memory peaks, haptic requests, persistence and recording defaults. The [FIT checks](../checks/fit_verifier.py) verify the file header, CRC, GPS timestamps, lap totals and agreement with the session, activity metadata and local summary. The [package checks](../checks/package.py) inspect the app identity, activity type, icons, service, GUI and CRC.
 
-Run `./walk.sh check` and `./walk.sh watch` from the project root to repeat the functional checks and validate the watch package. The SDK uses the current time in live scenarios, so times and distances can vary.
+The unit suite also passed with AddressSanitizer and UndefinedBehaviorSanitizer. A clean local Git clone using the same SDK and toolchain produced the same watch package byte for byte. Both Mac launchers were exercised in windowed mode.
+
+No physical watch or external fitness service was used. The simulator records vibration requests but cannot establish their strength. The reported LVGL peak is for the simulator's graphics pool only. Watch RAM, power consumption, GPS behaviour, actual vibration and device sync remain unverified.
