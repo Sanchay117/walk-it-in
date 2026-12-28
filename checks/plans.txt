@@ -5,7 +5,7 @@
 1400 click L2
 1800 click L2
 2200 click L2
-2600 click L2
+2600 screenshot finishes
 3000 click R1
 3400 click L1
 4100 screenshot five-minutes

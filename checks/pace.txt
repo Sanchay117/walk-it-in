@@ -1,0 +1,36 @@
+0 gps replay pace.csv
+0 gps fix on
+1300 screenshot ready
+1500 click R2
+1900 screenshot setup
+2100 click L2
+2400 click L2
+2750 click R1
+3100 click L1
+3400 click L1
+3700 click L1
+4000 click L1
+4300 click L1
+4600 click L1
+4900 click L1
+5200 click L1
+5500 click L1
+5800 click L1
+6100 click L1
+6400 click L1
+6700 click L1
+7200 screenshot slow
+7500 click R1
+8000 click R2
+9500 screenshot configured
+9800 click R1
+10500 screenshot assumed
+16000 screenshot learning
+24500 screenshot measured
+25000 click L2
+25400 click L2
+26400 screenshot source
+28500 click L2
+28900 click L2
+35000 screenshot paused
+35700 exit

@@ -13,7 +13,7 @@ run = Path(sys.argv[1])
 expected = {
     "demo": [1, 3, 4], "live": [3, 5, 4], "detour": [3, 6, 4],
     "options": [], "turn": [1, 2], "plans": [], "hill": [],
-    "fit": [3, 4], "restore": [], "manual": [], "discard": [], "drift": [],
+    "fit": [3, 4], "restore": [], "manual": [], "discard": [], "drift": [], "pace": [],
 }
 frames = 0
 for name, wanted in expected.items():
@@ -38,6 +38,14 @@ for name, wanted in expected.items():
         frames += 1
     print(f"{name} passed with {len(shots)} capture(s), cues {cues}, peak {peak.group(1)} B")
 
+if json.loads((run / "pace/fs/preferences.json").read_text())["values"]["run"] != 555:
+    raise SystemExit("The 9:15/km running pace did not persist")
+pace_labels = set()
+for name in ("assumed", "learning", "measured", "paused"):
+    with Image.open(run / f"pace/{name}.png") as face:
+        pace_labels.add(face.crop((126,102,222,121)).tobytes())
+if len(pace_labels) != 4:
+    raise SystemExit("Expected distinct set, learning, GPS and last pace labels")
 if json.loads((run / "plans/fs/preferences.json").read_text())["values"]["finish"] != 2:
     raise SystemExit("The selected cooldown did not persist")
 values = json.loads((run / "options/fs/preferences.json").read_text())["values"]

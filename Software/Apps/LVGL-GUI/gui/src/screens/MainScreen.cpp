@@ -25,12 +25,22 @@ const auto& bold = poppins_semibold_20;
 const auto& title = poppins_semibold_25;
 const auto& big = poppins_semibold_30;
 
-const char* const names[] = {"Try demo", "Walk pace", "Run pace", "Buffer", "Haptics", "Finish",
+const char* const names[] = {"Try demo", "Walk pace", "Run pace", "Buffer", "Finish", "Haptics",
                              "Weekly goal", "FIT export", "This week", "History", "Exit app"};
 const char* const finishes[] = {"Walk home","Last 5 min","Last 1 km","Max run"};
 const char* const prompts[] = {"Walk all the way back","Walk for five minutes","Walk the last km","Run the whole way"};
 constexpr int Items = sizeof(names)/sizeof(names[0]);
 constexpr int Pages = 4;
+
+const char* paceSource(PaceSource source)
+{
+    switch (source) {
+    case PaceSource::Learning: return "Learning";
+    case PaceSource::Live: return "GPS pace";
+    case PaceSource::Recent: return "Last pace";
+    default: return "Set pace";
+    }
+}
 
 void timeOfDay(char* out, int sec)
 {
@@ -56,8 +66,8 @@ void setting(char* out, int item, const Preferences& p)
     case 1: pace(out,p.walk); break;
     case 2: pace(out,p.run); break;
     case 3: std::snprintf(out,16,"%d min",p.reserve); break;
-    case 4: std::snprintf(out,16,"%s",p.buzz ? "On" : "Off"); break;
-    case 5: std::snprintf(out,16,"%s",finishes[int(p.finish)]); break;
+    case 4: std::snprintf(out,16,"%s",finishes[int(p.finish)]); break;
+    case 5: std::snprintf(out,16,"%s",p.buzz ? "On" : "Off"); break;
     case 6: std::snprintf(out,16,"%d day%s",p.goal,p.goal == 1 ? "" : "s"); break;
     case 7: std::snprintf(out,16,"%s",p.fit ? "On" : "Off"); break;
     case 8: std::snprintf(out,16,"View progress"); break;
@@ -126,8 +136,8 @@ void MainScreen::adjust(int dir)
         case 1: edit.walk = bound(edit.walk+15*dir,std::max(600,edit.run+15),1200); break;
         case 2: edit.run = bound(edit.run+15*dir,180,edit.walk-15); break;
         case 3: edit.reserve = bound(edit.reserve+dir,0,15); break;
-        case 4: edit.buzz = !edit.buzz; break;
-        case 5: edit.finish = Finish((int(edit.finish)+dir+4)%4); break;
+        case 4: edit.finish = Finish((int(edit.finish)+dir+4)%4); break;
+        case 5: edit.buzz = !edit.buzz; break;
         case 6: edit.goal = bound(edit.goal+dir,1,7); break;
         case 7: edit.fit = !edit.fit; break;
         default: break;
@@ -249,22 +259,28 @@ void MainScreen::draw(Face& f) const
 
 void MainScreen::ready(Face& f) const
 {
-    char t[6], str[32];
+    char t[6], str[48], value[12];
     timeOfDay(t,target);
     const bool good = v.signal == Signal::Good;
     const bool future = target > v.now+60*v.prefs.reserve;
     f.edges(true,good && future ? mint : line,gray);
-    f.logo(120,25);
-    f.text(120,54,small,"WALK IT IN",mint,3);
-    f.text(120,78,body,"Home by",white);
-    f.text(120,115,poppins_semibold_60,t,future ? white : sun);
+    f.logo(120,20);
+    std::snprintf(str,sizeof str,"Home by   /   %d min",(target-v.now+59)/60);
+    f.text(120,45,small,future ? str : "Set a later time",future ? white : sun);
+    f.text(120,82,poppins_semibold_60,t,future ? white : sun);
     f.line(19,79,29,79,2,white);
     f.line(24,74,24,84,2,white);
-    f.line(19,155,29,155,2,white);
-    std::snprintf(str,sizeof str,"%d min  /  %s",(target-v.now+59)/60,good ? "GPS ready" : "Finding GPS");
-    f.text(120,155,small,!future ? "Set a later time" : str,good && future ? gray : sun);
-    f.pill(184,130,SELECT_KEY "  Start",good && future ? mint : gray);
-    f.text(120,214,small,BACK_KEY "  Options");
+    f.line(10,148,18,148,2,white);
+    pace(value,v.prefs.walk);
+    std::snprintf(str,sizeof str,"Walk %s",value);
+    f.text(70,122,body,str,mint);
+    pace(value,v.prefs.run);
+    std::snprintf(str,sizeof str,"Run %s",value);
+    f.text(171,122,body,str,sun);
+    std::snprintf(str,sizeof str,"%s / %d min buffer",finishes[int(v.prefs.finish)],v.prefs.reserve);
+    f.text(120,148,small,str,white);
+    f.pill(184,152,good ? SELECT_KEY "  Start" : "Finding GPS",good && future ? mint : gray);
+    f.text(120,214,small,BACK_KEY "  Setup");
 }
 
 void MainScreen::options(Face& f) const
@@ -273,12 +289,12 @@ void MainScreen::options(Face& f) const
     const bool editing = page == Page::Edit;
     setting(str,item,editing ? edit : v.prefs);
     f.edges(true,mint,gray);
-    f.text(120,30,small,editing ? "ADJUST" : "OPTIONS",mint,2);
+    f.text(120,28,small,editing ? "ADJUST" : "SETUP",mint,2);
     if (editing) {
         f.text(120,66,bold,names[item]);
-        f.text(120,106,item >= 5 ? title : poppins_semibold_40,str);
-        f.text(120,143,item == 5 ? small : body,item == 7 ? "Save GPS track" :
-                           item == 6 ? "Active days" : item == 5 ? prompts[int(edit.finish)] :
+        f.text(120,106,item >= 4 ? title : poppins_semibold_40,str);
+        f.text(120,143,item == 4 ? small : body,item == 7 ? "Save GPS track" :
+                           item == 6 ? "Active days" : item == 4 ? prompts[int(edit.finish)] :
                            item == 1 ? "min/km walking" : item == 2 ? "min/km running" :
                            item == 3 ? "Before deadline" : "Vibration cues",gray);
         f.text(31,82,bold,"+");
@@ -286,12 +302,18 @@ void MainScreen::options(Face& f) const
         f.pill(178,124,SELECT_KEY "  Save",mint);
         f.text(120,211,small,BACK_KEY "  Cancel");
     } else {
-        f.text(120,64,body,names[(item+Items-1)%Items],gray);
-        f.bar(120,116,192,64,16,forest);
-        f.text(120,103,bold,names[item]);
-        f.text(120,131,body,item == 0 ? "1 min guided" : item == Items-1 ? "Close" : str,mint);
-        f.text(120,169,body,names[(item+1)%Items],gray);
-        f.text(120,205,small,notice == Notice::SaveFailed || !v.saved ? "Unsaved" : SELECT_KEY " Select   " BACK_KEY " Back");
+        // Keep the four trip settings together on the first screen.
+        const int first = item < 5 ? 0 : bound(item-2,4,Items-5);
+        for (int row=0; row<5; ++row) {
+            const int i = first+row, y=57+row*30;
+            const bool selected = i==item;
+            if (selected) f.bar(120,y,row==0 || row==4 ? 178 : 196,29,13,forest);
+            setting(str,i,v.prefs);
+            const char* value = i==0 ? "1 min" : i>=8 ? "" : str;
+            f.text(*value ? 79 : 120,y,small,names[i],selected ? white : gray);
+            f.text(163,y,small,value,selected ? mint : white);
+        }
+        f.text(120,207,small,notice == Notice::SaveFailed || !v.saved ? "Unsaved" : SELECT_KEY " Select   " BACK_KEY " Back");
     }
 }
 
@@ -305,13 +327,15 @@ void MainScreen::live(Face& f) const
     distance(metres,v.remaining);
     std::snprintf(str,sizeof str,"%s %s",v.demo ? "DEMO BY" : "HOME BY",by);
     f.text(120,24,small,str,white);
-    f.person(46,60,false);
-    f.person(151,60,true);
-    f.text(88,61,body,"Walk",mint);
-    f.text(192,61,body,"Run",sun);
-    f.line(120,49,120,112,1,line);
-    f.text(67,96,big,walk,pred.walkAt > v.deadline ? coral : white);
-    f.text(174,96,big,run,pred.runAt > v.deadline ? coral : white);
+    f.person(48,52,false);
+    f.person(151,52,true);
+    f.text(88,52,body,"Walk",mint);
+    f.text(192,52,body,"Run",sun);
+    f.line(120,44,120,115,1,line);
+    f.text(67,86,big,walk,pred.walkAt > v.deadline ? coral : white);
+    f.text(174,86,big,run,pred.runAt > v.deadline ? coral : white);
+    f.text(67,111,small,"Set pace",gray);
+    f.text(174,111,small,paceSource(v.runSource),v.runSource==PaceSource::Live ? mint : sun);
     const bool out = v.leg == Leg::Out;
     const bool maxRun = v.prefs.finish == Finish::MaxRun;
     if (out && pred.advice == Advice::Open && !v.stopped) {
@@ -320,7 +344,7 @@ void MainScreen::live(Face& f) const
     } else {
         std::snprintf(str,sizeof str,v.stopped ? "Stopped  /  %s" : "%s home",metres);
     }
-    f.text(120,129,body,str,v.stopped ? sun : gray);
+    f.text(120,136,body,str,v.stopped ? sun : white);
     const char* hint = str;
     uint32_t color = mint;
     switch (pred.advice) {
@@ -344,7 +368,7 @@ void MainScreen::live(Face& f) const
     case Advice::Late: hint = "Likely late"; color = coral; break;
     default: break;
     }
-    f.pill(163,178,hint,color);
+    f.pill(169,178,hint,color);
     const bool canWalk = !maxRun && pred.runFirst + 10 < v.remaining;
     f.text(120,200,body,out ? SELECT_KEY "  Turn back" :
            pred.advice == Advice::Run && canWalk ? "then walk" : "Heading home");
@@ -413,13 +437,14 @@ void MainScreen::route(Face& f) const
 void MainScreen::details(Face& f) const
 {
     char str[48], a[12], b[12];
-    f.text(120,27,small,v.demo ? "DEMO PACES" : "PACES",mint,2);
+    f.text(120,27,small,v.demo ? "DEMO MIN/KM" : "MIN/KM",mint,2);
     pace(a,v.prefs.walk); pace(b,v.runPace);
     f.text(68,61,body,"Walk",mint);
-    f.text(171,61,body,v.learned ? "Recent" : "Run",sun);
+    f.text(171,61,body,"Run",sun);
     f.text(68,90,title,a);
     f.text(171,90,title,b);
-    f.text(120,115,small,"min/km",gray);
+    f.text(68,115,small,"Set pace",gray);
+    f.text(171,115,small,paceSource(v.runSource),v.runSource==PaceSource::Live ? mint : sun);
     f.line(38,132,202,132,1,line);
     const int spare = v.deadline-v.now;
     const int secs = spare < 0 ? -spare : spare;

@@ -18,7 +18,8 @@
 6650 click L1
 7000 screenshot buffer
 7300 click R1
-7700 click L2
+7600 click L2
+7820 click L2
 8050 click R1
 8400 click L1
 8850 screenshot haptics
