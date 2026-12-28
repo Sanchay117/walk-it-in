@@ -1,0 +1,7 @@
+build/
+build-tests/
+sim-out/
+.DS_Store
+Software/Output/
+*.log
+__pycache__/

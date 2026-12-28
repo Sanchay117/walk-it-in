@@ -1,0 +1,41 @@
+"""Read the native simulator's output and check the watch frames and cue order."""
+import json
+from pathlib import Path
+import re
+import sys
+
+from PIL import Image
+
+run = Path(sys.argv[1])
+# Cue order is part of the watch experience. In particular, a manual turn
+# must not trigger a second turn reminder while the user is heading home.
+expected = {"demo": [1, 3, 4], "live": [3, 5, 4], "detour": [3, 6, 4], "options": [], "turn": [1, 2]}
+frames = 0
+for name, wanted in expected.items():
+    folder = run / name
+    text = (folder / "console.log").read_text()
+    cues = [int(c) for c in re.findall(r"cue=(\d+)", text)]
+    if cues != wanted:
+        raise SystemExit(f"{name} expected {wanted}, got {cues}")
+    effects = re.findall(r"effect=(\d+),", text)
+    if len(effects) != len(wanted) or len(set(effects)) != len(effects):
+        raise SystemExit(f"{name} unexpected haptic sequence {effects}")
+    peak = re.search(r"LVGL pool: peak (\d+) B", text)
+    if not peak or int(peak.group(1)) > 40960:
+        raise SystemExit(f"{name} missing or excessive LVGL memory peak")
+    script = Path(__file__).with_name(f"{name}.txt").read_text()
+    shots = re.findall(r"screenshot (\S+)", script)
+    for shot in shots:
+        path = folder / f"{shot}.png"
+        with Image.open(path) as face:
+            if face.size != (240, 240) or not face.getbbox() or len(set(face.tobytes())) < 3:
+                raise SystemExit(f"Invalid watch capture {path}")
+        frames += 1
+    print(f"{name} passed with {len(shots)} capture(s), cues {cues}, peak {peak.group(1)} B")
+
+values = json.loads((run / "options/fs/preferences.json").read_text())["values"]
+if values != {"walk": 735, "run": 360, "reserve": 3, "buzz": False}:
+    raise SystemExit(f"Expected edits to persist and cancelled edits to revert, got {values}")
+if (run / "demo/run-first.png").read_bytes() == (run / "demo/walk.png").read_bytes():
+    raise SystemExit("No transition to walking")
+print(f"Verified {frames} native LVGL screens and saved settings.")

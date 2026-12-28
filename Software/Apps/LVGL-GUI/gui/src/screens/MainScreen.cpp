@@ -1,0 +1,374 @@
+#include "gui/screens/MainScreen.hpp"
+#include "gui/screens/Face.hpp"
+#include "gui/model/Model.hpp"
+#include "SDK/GUI/Button.hpp"
+#include "SDK/GUI/LVGL/Draw.hpp"
+#include <algorithm>
+#include <cstdio>
+
+namespace Btn = SDK::GUI::Button;
+using namespace Walk;
+using namespace Ink;
+
+namespace {
+// Show the key names users actually have in front of them.
+#if defined(SIMULATOR)
+#define SELECT_KEY "3"
+#define BACK_KEY "4"
+#else
+#define SELECT_KEY "R1"
+#define BACK_KEY "R2"
+#endif
+const auto& small = poppins_regular_14;
+const auto& body = poppins_regular_16;
+const auto& bold = poppins_semibold_20;
+const auto& title = poppins_semibold_25;
+const auto& big = poppins_semibold_30;
+
+const char* const names[] = {"Try demo", "Walk pace", "Run pace", "Buffer", "Haptics", "Exit app"};
+constexpr int Items = sizeof(names)/sizeof(names[0]);
+constexpr int Pages = 3;
+
+void timeOfDay(char* out, int sec)
+{
+    const unsigned minutes = static_cast<unsigned>(sec)/60 % 1440;
+    std::snprintf(out, 6, "%02u:%02u",minutes/60,minutes%60);
+}
+
+void distance(char* out, int m)
+{
+    if (m < 1000) std::snprintf(out, 16, "%d m",m);
+    else std::snprintf(out, 16, "%d.%02d km", (m+5)/1000, ((m+5)%1000)/10);
+}
+
+void pace(char* out, int s)
+{
+    const unsigned seconds = static_cast<unsigned>(s);
+    std::snprintf(out, 12, "%u:%02u",seconds/60,seconds%60);
+}
+
+void setting(char* out, int item, const Preferences& p)
+{
+    switch (item) {
+    case 1: pace(out,p.walk); break;
+    case 2: pace(out,p.run); break;
+    case 3: std::snprintf(out,16,"%d min",p.reserve); break;
+    case 4: std::snprintf(out,16,"%s",p.buzz ? "On" : "Off"); break;
+    default: out[0] = 0;
+    }
+}
+
+int bound(int n, int low, int high)
+{
+    return std::max(low,std::min(n,high));
+}
+} // namespace
+
+MainScreen::MainScreen(Model& m) : model(m)
+{
+    panel = lv_obj_create(nullptr);
+    SDK::LVGL::Draw::applyScreen(panel);
+    lv_obj_add_event_cb(panel, [](lv_event_t* e) {
+        auto& self = *static_cast<MainScreen*>(lv_event_get_user_data(e));
+        self.key(static_cast<uint8_t>(lv_event_get_key(e)));
+    },LV_EVENT_KEY,this);
+    lv_obj_add_event_cb(panel, [](lv_event_t* e) {
+        auto& self = *static_cast<MainScreen*>(lv_event_get_user_data(e));
+        Face face(lv_event_get_layer(e));
+        self.draw(face);
+    },LV_EVENT_DRAW_MAIN,this);
+    model.bind(this);
+}
+
+void MainScreen::update(const View& next, Notice n)
+{
+    if (!synced || (v.leg != Leg::Ready && next.leg == Leg::Ready))
+        target = ((next.now + 1800 + 299) / 300) * 300;
+    if (next.leg != v.leg) {
+        if (next.leg != Leg::Back || page != Page::End) page = Page::Main;
+        tab = 0;
+        notice = Notice::None;
+    }
+    synced = true;
+    v = next;
+    if (n != Notice::None) {
+        notice = n;
+        shown = lv_tick_get();
+    } else if (lv_tick_elaps(shown) > 2200) {
+        notice = Notice::None;
+    }
+    lv_obj_invalidate(panel);
+}
+
+void MainScreen::adjust(int dir)
+{
+    if (page == Page::Menu) {
+        item = (item - dir + Items) % Items;
+    } else if (page == Page::Edit) {
+        switch (item) {
+        case 1: edit.walk = bound(edit.walk+15*dir,600,1200); break;
+        case 2: edit.run = bound(edit.run+15*dir,180,540); break;
+        case 3: edit.reserve = bound(edit.reserve+dir,0,15); break;
+        case 4: edit.buzz = !edit.buzz; break;
+        default: break;
+        }
+    } else if (page == Page::Main && v.leg == Leg::Ready) {
+        const int min = v.now/60 + v.prefs.reserve + 1;
+        target = 60 * bound(target/60 + dir,min,v.now/60+720);
+    } else if (page == Page::Main && v.leg != Leg::Home) {
+        tab = (tab - dir + Pages) % Pages;
+    }
+}
+
+void MainScreen::key(uint8_t k)
+{
+    if (!synced) return;
+    if (k == Btn::L1_PRESS || k == Btn::L2_PRESS) {
+        pressed = lv_tick_get();
+        held = k == Btn::L1_PRESS ? 1 : -1;
+        return;
+    }
+    if (k == Btn::L1_RELEASE || k == Btn::L2_RELEASE) {
+        if (held && page == Page::Main && v.leg == Leg::Ready && lv_tick_elaps(pressed) >= 500) {
+            adjust(10*held);
+            lv_obj_invalidate(panel);
+        }
+        held = 0;
+        return;
+    }
+    if (k != Btn::L1 && k != Btn::L2 && k != Btn::R1 && k != Btn::R2) return;
+    notice = Notice::None;
+    held = 0;
+    const bool ok = k == Btn::R1;
+    if (k == Btn::L1 || k == Btn::L2) {
+        adjust(k == Btn::L1 ? 1 : -1);
+    } else if (page == Page::End) {
+        if (ok) model.send(Task::Reset);
+        page = Page::Main;
+    } else if (page == Page::Edit) {
+        if (ok) model.send(Task::Save,0,edit);
+        page = Page::Menu;
+    } else if (page == Page::Menu) {
+        if (!ok) page = Page::Main;
+        else if (item == 0) model.send(Task::Demo);
+        else if (item == Items-1) model.exitApp();
+        else { page = Page::Edit; edit = v.prefs; }
+    } else if (v.leg == Leg::Ready) {
+        if (ok) model.send(Task::Start,target);
+        else { page = Page::Menu; item = 0; }
+    } else if (v.leg == Leg::Home) {
+        if (ok) model.send(Task::Reset);
+        else model.exitApp();
+    } else if (!ok) {
+        page = Page::End;
+    } else if (v.leg == Leg::Out) {
+        model.send(Task::Turn);
+    } else {
+        tab = 0;
+    }
+    lv_obj_invalidate(panel);
+}
+
+void MainScreen::draw(Face& f) const
+{
+    if (!synced) { f.logo(120,119); return; }
+    if (page == Page::Menu || page == Page::Edit) options(f);
+    else if (page == Page::End) {
+        f.edges(false,coral,white);
+        f.text(120,43,body,v.demo ? "DEMO" : "WALK IT IN",gray,1);
+        f.text(120,84,title,v.demo ? "End demo?" : "End trip?");
+        f.text(120,114,body,"Clear this route?",gray);
+        f.pill(156,142,SELECT_KEY "  End",coral);
+        f.text(120,198,body,BACK_KEY "  Resume");
+    }
+    else if (v.leg == Leg::Ready) ready(f);
+    else if (v.leg == Leg::Home) finish(f);
+    else {
+        if (v.signal != Signal::Good && tab != 1) warning(f);
+        else if (tab == 1) route(f);
+        else if (tab == 2) details(f);
+        else live(f);
+        f.edges(true,v.leg == Leg::Out ? mint : gray,gray);
+        for (int i=0;i<Pages;i++) f.dot(108+i*12,224,i == tab ? 4 : 2,i == tab ? white : line);
+    }
+    if (notice != Notice::None) {
+        const char* message = notice == Notice::NoFix ? "Wait for GPS" :
+                              notice == Notice::TooNear ? "Go 25 m first" :
+                              notice == Notice::TooSoon ? "Set a later time" : "Save failed";
+        const int y = v.leg == Leg::Ready && page == Page::Main ? 184 : 163;
+        f.bar(120,y,192,39,17,black);
+        f.pill(y,184,message,sun);
+    }
+}
+
+void MainScreen::ready(Face& f) const
+{
+    char t[6], str[32];
+    timeOfDay(t,target);
+    const bool good = v.signal == Signal::Good;
+    const bool future = target > v.now+60*v.prefs.reserve;
+    f.edges(true,good && future ? mint : line,gray);
+    f.logo(120,25);
+    f.text(120,54,small,"WALK IT IN",mint,3);
+    f.text(120,78,body,"Home by",white);
+    f.text(120,115,poppins_semibold_60,t,future ? white : sun);
+    f.line(19,79,29,79,2,white);
+    f.line(24,74,24,84,2,white);
+    f.line(19,155,29,155,2,white);
+    std::snprintf(str,sizeof str,"%d min  /  %s",(target-v.now+59)/60,good ? "GPS ready" : "Finding GPS");
+    f.text(120,155,small,!future ? "Set a later time" : str,good && future ? gray : sun);
+    f.pill(184,130,SELECT_KEY "  Start",good && future ? mint : gray);
+    f.text(120,214,small,BACK_KEY "  Options");
+}
+
+void MainScreen::options(Face& f) const
+{
+    char str[16];
+    const bool editing = page == Page::Edit;
+    setting(str,item,editing ? edit : v.prefs);
+    f.edges(true,mint,gray);
+    f.text(120,30,small,editing ? "ADJUST" : "OPTIONS",mint,2);
+    if (editing) {
+        f.text(120,66,bold,names[item]);
+        f.text(120,106,poppins_semibold_40,str);
+        f.text(120,143,body,item == 1 ? "min/km walking" : item == 2 ? "min/km running" :
+                           item == 3 ? "Before deadline" : "Vibration cues",gray);
+        f.text(31,82,bold,"+");
+        f.text(31,156,bold,"-");
+        f.pill(178,124,SELECT_KEY "  Save",mint);
+        f.text(120,211,small,BACK_KEY "  Cancel");
+    } else {
+        f.text(120,64,body,names[(item+Items-1)%Items],gray);
+        f.bar(120,116,192,64,16,forest);
+        f.text(120,103,bold,names[item]);
+        f.text(120,131,body,item == 0 ? "1 min guided" : item == Items-1 ? "Close" : str,mint);
+        f.text(120,169,body,names[(item+1)%Items],gray);
+        f.text(120,205,small,notice == Notice::SaveFailed || !v.saved ? "Unsaved" : SELECT_KEY " Select   " BACK_KEY " Back");
+    }
+}
+
+void MainScreen::live(Face& f) const
+{
+    const auto& pred = v.forecast;
+    char by[6], walk[6], run[6], metres[16], str[40];
+    timeOfDay(by,v.deadline);
+    timeOfDay(walk,pred.walkAt+59);
+    timeOfDay(run,pred.runAt+59);
+    distance(metres,v.remaining);
+    std::snprintf(str,sizeof str,"%s %s",v.demo ? "DEMO BY" : "HOME BY",by);
+    f.text(120,24,small,str,white);
+    f.person(46,60,false);
+    f.person(151,60,true);
+    f.text(88,61,body,"Walk",mint);
+    f.text(192,61,body,"Run",sun);
+    f.line(120,49,120,112,1,line);
+    f.text(67,96,big,walk,pred.walkAt > v.deadline ? coral : white);
+    f.text(174,96,big,run,pred.runAt > v.deadline ? coral : white);
+    std::snprintf(str,sizeof str,v.stopped ? "Stopped  /  %s" : "%s home",metres);
+    f.text(120,129,body,str,v.stopped ? sun : gray);
+
+    const bool out = v.leg == Leg::Out;
+    const char* hint = "Room to walk";
+    uint32_t color = mint;
+    switch (pred.advice) {
+    case Advice::LastWalk: hint = "Turn to walk"; break;
+    case Advice::RunOnly: hint = "Run needed"; color = sun; break;
+    case Advice::Turn: hint = "Turn now"; color = coral; break;
+    case Advice::Walk: hint = "Walk it in"; break;
+    case Advice::Run:
+        distance(metres,((pred.runFirst+9)/10)*10);
+        std::snprintf(str,sizeof str,"Run %s",metres);
+        hint = str;
+        color = sun;
+        break;
+    case Advice::Tight: hint = out ? "Turn now" : "Buffer in use"; color = coral; break;
+    case Advice::Late: hint = "Likely late"; color = coral; break;
+    default: break;
+    }
+    f.pill(163,178,hint,color);
+    f.text(120,200,body,out ? SELECT_KEY "  Turn back" : pred.advice == Advice::Run ? "then walk" : "Heading home");
+}
+
+void MainScreen::route(Face& f) const
+{
+    char metres[16];
+    distance(metres,v.remaining);
+    const bool good = v.signal == Signal::Good;
+    f.text(120,25,small,v.demo ? "DEMO TRAIL" : "YOUR TRAIL",white,1);
+    f.text(120,52,body,good ? (v.leg == Leg::Out ? "Outbound" : "Heading home") :
+           v.signal == Signal::OffPath ? "Off route" : "Last known trail",good ? gray : coral);
+    for (int i=1;i<v.points;i++) {
+        auto a = v.map[i-1], b = v.map[i];
+        f.line(120+a.x,117+a.y,120+b.x,117+b.y,4,good ? mint : gray);
+    }
+    if (v.points) {
+        if (good && v.leg == Leg::Out) {
+            const auto last = v.map[v.points-1];
+            f.line(120+last.x,117+last.y,120+v.here.x,117+v.here.y,4,mint);
+        }
+        int x=120+v.map[0].x, y=117+v.map[0].y;
+        f.dot(x,y,8,black);
+        f.dot(x,y,6,sun);
+        f.dot(x,y,2,black);
+        x=120+v.here.x; y=117+v.here.y;
+        f.dot(x,y,8,black);
+        f.dot(x,y,6,good ? white : coral);
+    }
+    f.text(120,189,bold,good ? metres : "Check GPS");
+    f.text(120,209,small,"North up",gray);
+}
+
+void MainScreen::details(Face& f) const
+{
+    char str[48], a[12], b[12];
+    f.text(120,27,small,v.demo ? "DEMO PACES" : "PACES",mint,2);
+    pace(a,v.prefs.walk); pace(b,v.runPace);
+    f.text(68,61,body,"Walk",mint);
+    f.text(171,61,body,v.learned ? "Recent" : "Run",sun);
+    f.text(68,90,title,a);
+    f.text(171,90,title,b);
+    f.text(120,115,small,"min/km",gray);
+    f.line(38,132,202,132,1,line);
+    const int spare = v.deadline-v.now;
+    const int secs = spare < 0 ? -spare : spare;
+    std::snprintf(str,sizeof str,"%d:%02d %s",secs/60,secs%60,spare<0 ? "over" : "left");
+    f.text(120,157,bold,str);
+    std::snprintf(str,sizeof str,"%d min buffer",v.prefs.reserve);
+    f.text(120,189,body,str,gray);
+}
+
+void MainScreen::warning(Face& f) const
+{
+    const bool lost = v.signal == Signal::Lost;
+    const bool off = v.signal == Signal::OffPath;
+    char str[32], by[6];
+    timeOfDay(by,v.deadline);
+    std::snprintf(str,sizeof str,"%s %s",v.demo ? "DEMO BY" : "HOME BY",by);
+    f.text(120,30,body,str);
+    f.dot(120,73,18,sun);
+    f.text(120,73,title,"!",black);
+    f.text(120,117,title,lost ? "GPS lost" : off ? "Off route" : "GPS gap",sun);
+    f.text(120,149,body,lost ? "Waiting for a fix" : off ? "Rejoin your trail" : "Return to last fix");
+    f.text(120,185,body,"ETAs hidden",gray);
+}
+
+void MainScreen::finish(Face& f) const
+{
+    char str[40], when[6], total[16];
+    timeOfDay(when,v.now);
+    distance(total,v.covered);
+    const int delta = v.deadline-v.now;
+    const uint32_t color = delta >= 0 ? mint : sun;
+    f.edges(false,mint,gray);
+    f.logo(120,27);
+    f.text(120,53,small,v.demo ? "DEMO DONE" : "BACK HOME",color,2);
+    f.text(120,93,poppins_semibold_40,when);
+    const int secs = delta < 0 ? -delta : delta;
+    std::snprintf(str,sizeof str,"%d:%02d %s",secs/60,secs%60,delta >= 0 ? "early" : "late");
+    f.text(120,128,bold,delta == 0 ? "On time" : str,color);
+    const int elapsed = v.now-v.started;
+    std::snprintf(str,sizeof str,"%s  /  %d:%02d",total,elapsed/60,elapsed%60);
+    f.text(120,154,body,str,gray);
+    f.pill(185,130,SELECT_KEY "  New",mint);
+    f.text(120,214,small,BACK_KEY "  Exit");
+}

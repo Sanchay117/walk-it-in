@@ -1,0 +1,20 @@
+0 gps fix on
+1400 screenshot ready
+1600 click R2
+2100 screenshot menu
+2300 click R1
+11300 screenshot outbound
+12700 click L2
+15700 screenshot trail
+16000 click L2
+17000 screenshot paces
+17300 click L2
+22800 screenshot last-walk
+27700 screenshot run-back
+32000 screenshot run-first
+36700 screenshot nearly
+48200 screenshot walk
+64300 screenshot done
+65000 click R1
+67500 screenshot reset
+68000 exit

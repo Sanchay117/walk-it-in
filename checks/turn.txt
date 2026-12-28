@@ -1,0 +1,12 @@
+# Clamp to the earliest valid deadline, then add one minute.
+# That leaves 60 to 119 seconds beyond the buffer regardless of local clock.
+0 gps replay turn.csv
+0 gps fix on
+1000 hold L2 700
+1900 hold L2 700
+2800 hold L2 700
+3700 hold L2 700
+4600 click L1
+5000 click R1
+60000 screenshot running-limit
+61000 exit

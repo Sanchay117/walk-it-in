@@ -1,0 +1,11 @@
+0 gps replay detour.csv
+0 gps fix on
+2200 click R1
+14900 click R1
+24300 screenshot off-route
+24600 click L2
+25500 screenshot detour
+25800 click L1
+34500 screenshot rejoined
+46000 screenshot back-home
+46800 exit

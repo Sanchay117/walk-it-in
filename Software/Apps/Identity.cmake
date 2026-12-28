@@ -1,0 +1,12 @@
+# The watch and native simulator share the UNA store ID from the manifest.
+set(DEV_ID "sanc117")
+set(WALK_MANIFEST "${CMAKE_CURRENT_LIST_DIR}/../../app-manifest.json")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${WALK_MANIFEST}")
+file(READ "${WALK_MANIFEST}" WALK_JSON)
+string(JSON APP_ID GET "${WALK_JSON}" id)
+string(JSON APP_USER_NAME GET "${WALK_JSON}" name)
+string(JSON WALK_VERSION GET "${WALK_JSON}" appVersion)
+string(LENGTH "${APP_ID}" ID_LENGTH)
+if(NOT ID_LENGTH EQUAL 16 OR NOT APP_ID MATCHES "^[A-F0-9]+$")
+    message(FATAL_ERROR "UNA app ID must be 16 uppercase hexadecimal digits")
+endif()

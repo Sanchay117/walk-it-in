@@ -1,0 +1,32 @@
+0 gps fix off
+1200 screenshot searching
+1400 click R1
+1900 screenshot blocked
+2100 click R2
+2450 click L2
+2800 click R1
+3150 click L1
+3550 screenshot walk-pace
+3750 click R1
+4200 click L2
+4550 click R1
+4900 click L2
+5250 screenshot run-pace
+5500 click R2
+5950 click L2
+6300 click R1
+6650 click L1
+7000 screenshot buffer
+7300 click R1
+7700 click L2
+8050 click R1
+8400 click L1
+8850 screenshot haptics
+9050 click R1
+9450 click R2
+9900 gps fix on
+11900 click R1
+12600 click R2
+13000 click R1
+14900 screenshot ended
+15200 exit

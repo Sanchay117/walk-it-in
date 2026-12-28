@@ -1,0 +1,54 @@
+Walk It In | 2026-12-28 | Apple Silicon
+UNA SDK 1b8994f81d5cca346eef6342289753d3721426ba
+Software/Apps/LVGL-GUI/simulator/build/bin/WalkItInSimulator: Mach-O 64-bit executable arm64
+Software/Apps/LVGL-GUI/simulator/build/build.ninja:APP_ID=\"94F20590A1BD1729\"
+Software/Apps/LVGL-GUI/simulator/build/build.ninja:DEV_ID=\"sanc117\"
+build/build.ninja:APP_ID=\"94F20590A1BD1729\"
+build/build.ninja:DEV_ID=\"sanc117\"
+
+Unit tests
+ 1/15 Test  #1: Forecast.TwoWaysHomeAndCoffeeStop ..............   Passed    0.01 sec
+ 2/15 Test  #2: Forecast.MidnightBufferAndLateAreDistinct ......   Passed    0.00 sec
+ 3/15 Test  #3: Run.FollowsBendsRatherThanTheChord .............   Passed    0.00 sec
+ 4/15 Test  #4: Run.StopSpendsTimeAndAlertsOnlyOnce ............   Passed    0.00 sec
+ 5/15 Test  #5: Run.LostFixAndBadJumpsHideEstimates ............   Passed    0.00 sec
+ 6/15 Test  #6: Run.WalkCueWhenRunningBuysEnoughTime ...........   Passed    0.00 sec
+ 7/15 Test  #7: Run.CompactionPreservesDistance ................   Passed    0.07 sec
+ 8/15 Test  #8: Run.CrossingDoesNotJumpHome ....................   Passed    0.00 sec
+ 9/15 Test  #9: Run.AccuracyAndInvalidCoordinates ..............   Passed    0.00 sec
+10/15 Test #10: Run.ShortReturnDoesNotTriggerAnOutboundAlarm ...   Passed    0.00 sec
+11/15 Test #11: Run.FailedTurnDoesNotAddStationaryDistance .....   Passed    0.00 sec
+12/15 Test #12: Settings.DefaultsAndCustomValues ...............   Passed    0.00 sec
+13/15 Test #13: Settings.MissingOrCorruptIsRecoverable .........   Passed    0.00 sec
+14/15 Test #14: Demo.FullTripThroughTheCrossing ................   Passed    0.01 sec
+15/15 Test #15: Demo.CanTurnEarly ..............................   Passed    0.01 sec
+100% tests passed, 0 tests failed out of 15
+
+AddressSanitizer and UndefinedBehaviorSanitizer (same journey code before ID update)
+[==========] 15 tests from 4 test suites ran. (394 ms total)
+[  PASSED  ] 15 tests.
+
+Windowed launchers before ID update
+Walk It In.command exited 0
+  27704101 -I- main::main::98                      : Simulator finished
+Try Demo.command exited 0
+  27708247 -I- main::main::98                      : Simulator finished
+
+Headless simulator with store ID
+options exited 0
+live exited 0
+detour exited 0
+turn exited 0
+demo exited 0
+demo passed with 12 capture(s), cues [1, 3, 4], peak 6728 B
+live passed with 10 capture(s), cues [3, 5, 4], peak 6728 B
+detour passed with 4 capture(s), cues [3, 6, 4], peak 6728 B
+options passed with 7 capture(s), cues [], peak 6728 B
+turn passed with 1 capture(s), cues [1, 2], peak 6728 B
+Verified 34 native LVGL screens and saved settings.
+
+Arm package
+app-manifest.json: minKernelVersion '1.4.0' >= floor '1.4.0' (ABI 3) OK
+app-manifest.json: no configuration fields declared OK
+Verified WalkItIn_0.0.0-dev.uapp (230516 bytes), ID 94F20590A1BD1729, icons, service, GUI and CRC.
+f43a3dcdac1bd11354c3e597214fb8bf1484cebd8b45d2c531ecdce979b49185  Output/WalkItIn_0.0.0-dev.uapp

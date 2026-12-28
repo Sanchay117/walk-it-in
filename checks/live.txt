@@ -1,0 +1,24 @@
+0 gps replay loop.csv
+0 gps fix on
+1400 screenshot ready
+1600 click L1
+1900 hold L1 800
+2950 screenshot plus-eleven
+3100 click R1
+3800 click R1
+4400 screenshot short
+7300 click L2
+10700 screenshot map
+11100 click L1
+13500 screenshot out
+15900 click R1
+17100 screenshot back
+17500 gps fix off
+20200 screenshot lost
+20900 gps fix on
+23300 screenshot found
+24000 click R2
+24800 screenshot quit
+25200 click R2
+31100 screenshot arrived
+31500 exit

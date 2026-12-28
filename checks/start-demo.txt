@@ -1,0 +1,2 @@
+600 click R2
+1100 click R1
