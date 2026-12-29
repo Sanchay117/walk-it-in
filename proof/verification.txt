@@ -1,5 +1,5 @@
-Walk It In | 2026-12-28 | Apple Silicon
-Tested source 60ccfb477fdbc3a4810a5ecbe0ee3e4efc09983a
+Walk It In | 2026-12-29 | Apple Silicon
+Full simulator suite at 3773d64. Warning alignment replay and package at bbab724.
 UNA SDK 1b8994f81d5cca346eef6342289753d3721426ba
 Software/Apps/LVGL-GUI/simulator/build/bin/WalkItInSimulator: Mach-O 64-bit executable arm64
 build/build.ninja:APP_ID=\"94F20590A1BD1729\"
@@ -8,38 +8,45 @@ Software/Apps/LVGL-GUI/simulator/build/build.ninja:APP_ID=\"94F20590A1BD1729\"
 Software/Apps/LVGL-GUI/simulator/build/build.ninja:DEV_ID=\"sanc117\"
 
 Unit tests
- 1/27 Test  #1: Forecast.TwoWaysHomeAndCoffeeStop ..............................   Passed    0.00 sec
- 2/27 Test  #2: Forecast.MidnightBufferAndLateAreDistinct ......................   Passed    0.00 sec
- 3/27 Test  #3: Run.RecordingIgnoresOldOrRejectedGps ...........................   Passed    0.00 sec
- 4/27 Test  #4: Run.FollowsBendsRatherThanTheChord .............................   Passed    0.00 sec
- 5/27 Test  #5: Run.StopSpendsTimeAndAlertsOnlyOnce ............................   Passed    0.00 sec
- 6/27 Test  #6: Run.LostFixAndBadJumpsHideEstimates ............................   Passed    0.00 sec
- 7/27 Test  #7: Run.WalkCueWhenRunningBuysEnoughTime ...........................   Passed    0.00 sec
- 8/27 Test  #8: Run.CompactionPreservesDistance ................................   Passed    0.06 sec
- 9/27 Test  #9: Run.CrossingDoesNotJumpHome ....................................   Passed    0.00 sec
-10/27 Test #10: Run.AccuracyAndInvalidCoordinates ..............................   Passed    0.00 sec
-11/27 Test #11: Run.ShortReturnDoesNotTriggerAnOutboundAlarm ...................   Passed    0.00 sec
-12/27 Test #12: Run.FailedTurnDoesNotAddStationaryDistance .....................   Passed    0.00 sec
-13/27 Test #13: Settings.DefaultsAndCustomValues ...............................   Passed    0.00 sec
-14/27 Test #14: Settings.MissingOrCorruptIsRecoverable .........................   Passed    0.00 sec
-15/27 Test #15: Settings.CooldownPersists ......................................   Passed    0.00 sec
-16/27 Test #16: Demo.FullTripThroughTheCrossing ................................   Passed    0.01 sec
-17/27 Test #17: Demo.CanTurnEarly ..............................................   Passed    0.00 sec
-18/27 Test #18: Plans.OutboundIncludesEveryExtraMetreOnTheWayBack ..............   Passed    0.00 sec
-19/27 Test #19: Plans.WalkTargetsAreLimitedByDistanceAndDeadline ...............   Passed    0.00 sec
-20/27 Test #20: Elevation.ValleyKeepsClimbAndRetracingSpendsIt .................   Passed    0.00 sec
-21/27 Test #21: Elevation.FlatJitterInvalidAndIsolatedSpikesDoNotChargeTime ....   Passed    0.00 sec
-22/27 Test #22: History.LateDaysAndRepeatedDays ................................   Passed    0.00 sec
-23/27 Test #23: History.EndingHereCountsAsActivityButDoesNotEarnOnTimeCredit ...   Passed    0.00 sec
-24/27 Test #24: History.SundayToMondayAndNewYear ...............................   Passed    0.00 sec
-25/27 Test #25: History.PersistsAndSurvivesATornWrite ..........................   Passed    0.00 sec
-26/27 Test #26: History.CapacityDoesNotCapStreak ...............................   Passed    0.00 sec
-27/27 Test #27: History.RunningWalkingAndStops .................................   Passed    0.00 sec
-100% tests passed, 0 tests failed out of 27
+ 1/34 Test  #1: Forecast.TwoWaysHomeAndCoffeeStop ................................   Passed    0.00 sec
+ 2/34 Test  #2: Forecast.MidnightBufferAndLateAreDistinct ........................   Passed    0.00 sec
+ 3/34 Test  #3: Run.RecordingIgnoresOldOrRejectedGps .............................   Passed    0.00 sec
+ 4/34 Test  #4: Run.FollowsBendsRatherThanTheChord ...............................   Passed    0.00 sec
+ 5/34 Test  #5: Run.StopSpendsTimeAndAlertsOnlyOnce ..............................   Passed    0.00 sec
+ 6/34 Test  #6: Run.LostFixAndBadJumpsHideEstimates ..............................   Passed    0.00 sec
+ 7/34 Test  #7: Run.WalkCueWhenRunningBuysEnoughTime .............................   Passed    0.00 sec
+ 8/34 Test  #8: Run.CompactionPreservesDistance ..................................   Passed    0.06 sec
+ 9/34 Test  #9: Run.CrossingDoesNotJumpHome ......................................   Passed    0.00 sec
+10/34 Test #10: Run.AccuracyAndInvalidCoordinates ................................   Passed    0.00 sec
+11/34 Test #11: Run.ShortReturnDoesNotTriggerAnOutboundAlarm .....................   Passed    0.00 sec
+12/34 Test #12: Run.FailedTurnDoesNotAddStationaryDistance .......................   Passed    0.00 sec
+13/34 Test #13: Settings.DefaultsAndCustomValues .................................   Passed    0.00 sec
+14/34 Test #14: Settings.MissingOrCorruptIsRecoverable ...........................   Passed    0.00 sec
+15/34 Test #15: Settings.CooldownPersists ........................................   Passed    0.00 sec
+16/34 Test #16: Demo.FullTripThroughTheCrossing ..................................   Passed    0.01 sec
+17/34 Test #17: Demo.CanTurnEarly ................................................   Passed    0.00 sec
+18/34 Test #18: Plans.OutboundIncludesEveryExtraMetreOnTheWayBack ................   Passed    0.00 sec
+19/34 Test #19: Plans.WalkTargetsAreLimitedByDistanceAndDeadline .................   Passed    0.00 sec
+20/34 Test #20: Elevation.ValleyKeepsClimbAndRetracingSpendsIt ...................   Passed    0.00 sec
+21/34 Test #21: Elevation.FlatJitterInvalidAndIsolatedSpikesDoNotChargeTime ......   Passed    0.00 sec
+22/34 Test #22: Calibration.TurnInTimeAtSlowAndFastPaces .........................   Passed    0.06 sec
+23/34 Test #23: Calibration.MixedTripLearnsSlowJogAndIgnoresWalkingOrPoorFixes ...   Passed    0.00 sec
+24/34 Test #24: Calibration.SlowPaceCanBeSavedWithoutReversingWalkAndRun .........   Passed    0.00 sec
+25/34 Test #25: GpsRecovery.ShortGapNeedsFreshStableFixesAndExplicitConsent ......   Passed    0.00 sec
+26/34 Test #26: GpsRecovery.LongGapsDriftAndStaleFixesCannotConnect ..............   Passed    0.00 sec
+27/34 Test #27: Drift.StationaryPositionDoesNotGrantDistanceOrActivity ...........   Passed    0.00 sec
+28/34 Test #28: Cues.WarnOnceAfterAStopAndRearmAfterSustainedRecovery ............   Passed    0.00 sec
+29/34 Test #29: History.LateDaysAndRepeatedDays ..................................   Passed    0.00 sec
+30/34 Test #30: History.EndingHereCountsAsActivityButDoesNotEarnOnTimeCredit .....   Passed    0.00 sec
+31/34 Test #31: History.SundayToMondayAndNewYear .................................   Passed    0.00 sec
+32/34 Test #32: History.PersistsAndSurvivesATornWrite ............................   Passed    0.00 sec
+33/34 Test #33: History.CapacityDoesNotCapStreak .................................   Passed    0.00 sec
+34/34 Test #34: History.RunningWalkingAndStops ...................................   Passed    0.00 sec
+100% tests passed, 0 tests failed out of 34
 
 AddressSanitizer and UndefinedBehaviorSanitizer
-[==========] 27 tests from 7 test suites ran. (389 ms total)
-[  PASSED  ] 27 tests.
+[==========] 34 tests from 11 test suites ran. (973 ms total)
+[  PASSED  ] 34 tests.
 
 Native LVGL simulator
 plans exited 0
@@ -48,49 +55,48 @@ manual exited 0
 hill exited 0
 discard exited 0
 live exited 0
+gap exited 0
+pace exited 0
 detour exited 0
+drift exited 0
 fit exited 0
 turn exited 0
 demo exited 0
 restore exited 0
-demo passed with 13 capture(s), cues [1, 3, 4], peak 6728 B
-live passed with 12 capture(s), cues [3, 5, 4], peak 6728 B
-detour passed with 4 capture(s), cues [3, 6, 4], peak 6728 B
-options passed with 7 capture(s), cues [], peak 6728 B
-turn passed with 1 capture(s), cues [1, 2], peak 6728 B
-plans passed with 4 capture(s), cues [], peak 6728 B
-hill passed with 2 capture(s), cues [], peak 6728 B
-fit passed with 7 capture(s), cues [3, 4], peak 6728 B
-restore passed with 2 capture(s), cues [], peak 6728 B
-manual passed with 4 capture(s), cues [], peak 6728 B
-discard passed with 3 capture(s), cues [], peak 6728 B
-Verified 59 native LVGL screens and saved settings.
+demo passed with 13 capture(s), cues [1, 3, 4], peak 6856 B
+live passed with 12 capture(s), cues [3, 5, 4], peak 6856 B
+detour passed with 4 capture(s), cues [3, 6, 4], peak 6856 B
+options passed with 7 capture(s), cues [], peak 6856 B
+turn passed with 1 capture(s), cues [1, 2], peak 6856 B
+plans passed with 5 capture(s), cues [], peak 6856 B
+hill passed with 2 capture(s), cues [], peak 6856 B
+fit passed with 7 capture(s), cues [3, 4], peak 6856 B
+restore passed with 2 capture(s), cues [], peak 6856 B
+manual passed with 4 capture(s), cues [], peak 6856 B
+discard passed with 3 capture(s), cues [], peak 6856 B
+drift passed with 4 capture(s), cues [], peak 6856 B
+pace passed with 9 capture(s), cues [], peak 6856 B
+gap passed with 7 capture(s), cues [5], peak 6856 B
+Verified 80 native LVGL screens and saved settings.
 FIT passed with valid CRC, 43 points, two laps, 42s, 53m run, 34m walk.
 History and weekly goal restored after restart. No demo or discarded trips saved.
 
 Walk It In.command
 [sim] automated run: windowed
-  33230734 -I- main::main::98                      : Simulator finished
+  20299689 -I- main::main::98                      : Simulator finished
 Try Demo.command
 [sim] automated run: windowed
-  33234875 -I- main::main::98                      : Simulator finished
+  20303903 -I- main::main::98                      : Simulator finished
 
 Arm watch development build
 app-manifest.json: minKernelVersion '1.4.0' >= floor '1.4.0' (ABI 3) OK
 app-manifest.json: no configuration fields declared OK
    text	   data	    bss	    dec	    hex	filename
- 204952	   1200	 139080	 345232	  54490	Software/Apps/WalkItIn-CMake/build/WalkItInGUI.elf
-  50448	   1036	  47904	  99388	  1843c	Software/Apps/WalkItIn-CMake/build/WalkItInService.elf
-Verified WalkItIn_0.0.0-dev.uapp (263520 bytes), ID 94F20590A1BD1729, icons, service, GUI and CRC.
-cd2cb7ca6d1fb54c9b5d11b819a745e7c194d051bc56f05f9989c10cf2b48a96  Output/WalkItIn_0.0.0-dev.uapp
+ 206220	   1232	 139088	 346540	  549ac	Software/Apps/WalkItIn-CMake/build/WalkItInGUI.elf
+  52072	   1036	  47944	 101052	  18abc	Software/Apps/WalkItIn-CMake/build/WalkItInService.elf
+Verified WalkItIn_0.0.0-dev.uapp (266476 bytes), ID 94F20590A1BD1729, icons, service, GUI and CRC.
+94c8ffa3cc3828580933b824edc8d7b470dc3ddebabac08aa7ca4190e769092b  Output/WalkItIn_0.0.0-dev.uapp
 
-Clean local clone with the same SDK and toolchain
-100% tests passed, 0 tests failed out of 27
-Verified 59 native LVGL screens and saved settings.
-FIT passed with valid CRC, 43 points, two laps, 42s, 53m run, 34m walk.
-History and weekly goal restored after restart. No demo or discarded trips saved.
-Development packages are byte-identical.
-
-Warnings from the SDK and toolchain include CMake initialization order,
-mock logger sprintf deprecation, RecordingMarker.cpp %u formatting and
-Thumb branches to absolute symbols. No physical watch was tested.
+The SDK and toolchain produced warnings including CMake initialization order,
+mock logger sprintf deprecation and Thumb branches to absolute symbols.
+No physical watch was tested.

@@ -18,11 +18,13 @@ The demo uses a synthetic route with fixed settings and respects your haptics pr
 
 ## On the watch
 
+The [start screen](proof/ready.png) shows both paces in minutes per kilometre, your walking finish and the buffer. Use **4 / R2** to [review them together](proof/menu.png). Press 1 or 2 to choose a setting, 3 to edit, 1 or 2 to adjust, then 3 to save. Start with paces you can sustain. The run pace must be at least 15 seconds per kilometre faster than the walk setting. For a slower jog, increase the walking time first if needed.
+
 | Mac | UNA | Before leaving | On the move |
 | --- | --- | --- | --- |
 | 1 / 2 | L1 / L2 | Change the deadline by a minute. Hold for half a second and release for ten minutes. | Cycle through [arrival times](proof/outbound.png), [trail](proof/trail.png), [paces](proof/paces.png) and [plan](proof/plan.png). |
 | 3 | R1 | Start after GPS locks, or select and save an option. | Turn after at least 25 m. On the return, go back to the estimates. |
-| 4 | R2 | Open [Options](proof/menu.png), go back or cancel. | Open the [end prompt](proof/end.png). Press R2 to resume. |
+| 4 | R2 | Open [Setup](proof/menu.png), go back or cancel. | Open the [end prompt](proof/end.png). Press R2 to resume. |
 
 Retrace the same route after pressing R1. Arrival near the start saves the trip automatically. To finish elsewhere after 25 m, press R2 then R1 to save or R2 then L2 to discard. For a shorter outing, R2 then R1 discards it. On the summary, L1 opens weekly progress, L2 opens recent trips, R1 starts over and R2 exits. Esc closes the simulator.
 
@@ -34,9 +36,27 @@ Retrace the same route after pressing R1. Arrival near the start saves the trip 
 
 - **Finish** offers Walk home, Last 5 min, Last 1 km or Max run. The five-minute option uses your walking pace to estimate the walking distance. Max run plans to run the entire return.
 - **Turn in** counts how much longer you can keep running away from the start. Every extra metre adds to the return too. **Stop up to** shows how long you can stay in place. Both estimates protect your buffer. When the full cooldown no longer fits, the watch shortens the walk.
-- **Paces** default to 12:00 min/km walking and 6:00 running. After ten qualifying running samples, recent GPS speed replaces the starting run pace. Walking pace stays fixed. A filtered GPS elevation profile adds four seconds per metre of expected climbing. This is an estimate, especially in noisy GPS conditions.
-- **Alerts** warn at 30 seconds of spare time for the walking plan and 20 seconds for an all-running return. Press R1 to mark the turn. On the way back, running distance rounds up to 10 m. Arrival estimates round up to the minute. Advice uses seconds and includes the buffer, two minutes by default.
-- **Trail** shows north up, your start in gold and your latest location in white. The app hides estimates during [signal loss](proof/lost.png), a large outward gap or a [detour](proof/off-route.png). Return to the last fix after a gap, or [rejoin the trail](proof/rejoined.png) after a detour.
+- **Paces** default to 12:00 min/km walking and 6:00 running. The walking target stays fixed. With Max run the watch learns from steady movement, including slow jogging. For mixed trips, it uses the selected walking pace to help distinguish walking and running. These are speed-based estimates.
+- **Alerts** warn at 30 seconds of spare time for the walking plan and 20 seconds for an all-running return. Press R1 to mark the turn. On the way back, a double click signals you can walk. If a stop or slowdown means you need to run again, a distinct 750 ms vibration warns you once after the change persists. Mute these under Setup > Haptics.
+- **Timing** uses seconds and includes your buffer, two minutes by default. Running distance rounds up to 10 m and arrival times round up to the minute. A filtered GPS elevation profile adds four seconds per metre of expected climbing.
+
+### Where the estimates come from
+
+| Starting estimate | After ten usable samples | During a stop |
+| --- | --- | --- |
+| ![Set pace](proof/assumed.png) | ![GPS pace](proof/measured.png) | ![Last pace](proof/paused.png) |
+
+The run label moves from **Set pace** to **Learning** as credible readings arrive. Slower samples can shorten the plan after three readings. Faster estimates need ten readings. **GPS pace** uses recent speed. **Last pace** means those readings are more than five seconds old. These labels describe the source of the estimate, not a probability of getting home on time.
+
+### When GPS drops out
+
+[Signal loss](proof/lost.png) hides arrival estimates. If you are [off the return trail](proof/off-route.png), the watch shows the distance and compass direction back to the local section of trail. Follow a safe path to rejoin it. The compass letters give a bearing relative to north. The watch does not know which way you face.
+
+| Find the last fix | Confirm the route | Resume |
+| --- | --- | --- |
+| ![Last reliable point in green and current position in red](proof/gap-map.png) | ![Confirm a straight path](proof/confirm.png) | ![Estimated route](proof/restored.png) |
+
+For an outbound gap, backtrack to within 12 m of the last trusted point to resume automatically. After a real outage, **Gap options** may appear if three stable fixes place you within 150 m and the gap is no more than two minutes old. Only choose **Connect** if the missing section was straight. The watch counts the straight distance and marks the route as estimated. The FIT file retains a break in GPS samples. If the section curved, cancel and return to the last fix.
 
 Keep the app open during the trip. It follows recorded points and has no street map or turn-by-turn directions. Nearby paths, GPS drift, surface conditions and later stops can change the estimates. The clock uses local time at launch plus elapsed seconds, including across midnight. Restart before a new trip after changing time zones.
 
@@ -46,9 +66,9 @@ Keep the app open during the trip. It follows recorded points and has no street 
 | --- | --- | --- |
 | ![Active days, on-time outings, week totals and streaks](proof/week.png) | ![Running and walking splits and arrival margin](proof/history.png) | ![FIT export setting](proof/export.png) |
 
-- Choose a [weekly goal](proof/goal.png) of one to seven active days in Options. The default is three. The week starts Monday. Multiple outings on one day count once toward your goal and consecutive-day streak. A late or manually ended trip still counts as activity. Only returns by the deadline earn on-time credit.
+- Choose a [weekly goal](proof/goal.png) of one to seven active days in Setup. The default is three. The week starts Monday. Multiple outings on one day count once toward your goal and consecutive-day streak. A late or manually ended trip still counts as activity. Only returns by the deadline earn on-time credit.
 - **History** stores 32 recent summaries on the device, without GPS coordinates. Press L1 or L2 to browse and R1 to switch between History and This week. Speed estimates separate running from walking. Elapsed time includes stops and can exceed the sum of the two moving times.
-- **Options > FIT export** is off by default. Enabling it records coordinates, time, speed and available elevation in a FIT activity, with outbound and return laps when you turn. The app uses UNA's activity writer and notifies the watch when a file is ready. There is no direct Strava integration. FIT files can reveal your starting location.
+- **Setup > FIT export** is off by default. Enabling it records coordinates, time, speed and available elevation in a FIT activity, with outbound and return laps when you turn. The app uses UNA's activity writer and notifies the watch when a file is ready. There is no direct Strava integration. FIT files can reveal your starting location.
 - The Mac simulator stores interactive data under `$UNA_ROOT/.build/WalkItIn-desktop/fs`. Activity files are under `Activity/YYYYMM/`. Automated scenarios use separate temporary filesystems and synthetic positions.
 
 ## Build and verify
