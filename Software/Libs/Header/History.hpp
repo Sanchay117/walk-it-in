@@ -34,7 +34,7 @@ public:
     void sample(const View& v, float speed);
     Outing result(const View& v, const std::tm& local, bool returned) const;
 private:
-    int lastTime = 0, lastDistance = 0;
+    int lastTime = 0, lastDistance = 0, pendingSeconds = 0;
     float run = 0, walk = 0;
     int runTime = 0, walkTime = 0;
 };

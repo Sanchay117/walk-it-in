@@ -178,6 +178,57 @@ TEST(Drift, StationaryPositionDoesNotGrantDistanceOrActivity)
     EXPECT_NEAR(j.view().remaining,40,1);
 }
 
+TEST(Drift, MissingSpeedInsideAccuracyDoesNotCreateMovement)
+{
+    Journey j;
+    j.reset({});
+    fix(j,0,0,-1,15);
+    ASSERT_TRUE(j.start(0,1800));
+    Motion m;
+    m.start(0);
+    for(int t=1;t<=60;++t) {
+        const int phase=t%20;
+        fix(j,t,1.4f*(phase<=10 ? phase : 20-phase),-1,15);
+        j.tick(t);
+        m.sample(j.view(),-1);
+        ASSERT_EQ(j.view().covered,0);
+        ASSERT_EQ(j.view().runSource,PaceSource::NoSpeed);
+    }
+    EXPECT_FALSE(j.turn(60));
+    EXPECT_FALSE(j.finishHere(60));
+    EXPECT_EQ(m.result(j.view(),{},false).metres(),0);
+    EXPECT_EQ(j.view().signal,Signal::Good);
+}
+
+TEST(Drift, PositionOnlyWalkingAccumulatesAcrossUncertainFixes)
+{
+    for(float accuracy : {3.f,15.f,25.f}) {
+        SCOPED_TRACE(accuracy);
+        Journey j;
+        j.reset({});
+        fix(j,0,0,-1,accuracy);
+        ASSERT_TRUE(j.start(0,1800));
+        Motion m;
+        m.start(0);
+        for(int t=1;t<=160;++t) {
+            fix(j,t,t*0.8f,-1,accuracy);
+            j.tick(t);
+            m.sample(j.view(),-1);
+            ASSERT_EQ(j.view().signal,Signal::Good);
+        }
+        const auto e=m.result(j.view(),{},false);
+        EXPECT_NEAR(e.walkMetres,128,std::max(6.f,accuracy));
+        EXPECT_EQ(e.runMetres,0);
+        EXPECT_GE(e.walkSeconds,120);
+        ASSERT_TRUE(j.turn(160));
+        for(int t=161;t<=320 && j.view().leg==Leg::Back;++t) {
+            fix(j,t,(320-t)*0.8f,-1,accuracy);
+            j.tick(t);
+        }
+        EXPECT_EQ(j.view().leg,Leg::Home);
+    }
+}
+
 TEST(Cues, WarnOnceAfterAStopAndRearmAfterSustainedRecovery)
 {
     Journey j;

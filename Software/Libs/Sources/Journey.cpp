@@ -97,6 +97,7 @@ bool Journey::start(int now, int deadline)
         deadline <= now + v.prefs.reserve * 60) return false;
     originLat = latest.lat;
     originLon = latest.lon;
+    anchorAccuracy = latest.accuracy;
     lonScale = MetresPerDegree * std::cos(originLat * 0.01745329252f);
     route[0] = current = {};
     elevationReady = latest.hasAltitude();
@@ -181,6 +182,7 @@ bool Journey::connectGap(int now)
         now-lastFix>2 || now-lastGood>120) return false;
     if (distance(current,route[count-1])>0) append(current);
     current = toLocal(latest);
+    anchorAccuracy = latest.accuracy;
     current.climb = descent;
     append(current);
     elevationReady = false;
@@ -282,12 +284,19 @@ void Journey::fix(int now, Fix p)
     latest = p;
     if (v.leg == Leg::Ready) { v.signal = Signal::Good; return; }
     Point pos = toLocal(p);
-    const bool stopped = p.speed >= 0 && p.speed < 0.45f;
+    const bool missing = !(p.speed >= 0 && p.speed <= 8.f);
+    const bool stopped = !missing && p.speed < 0.45f;
+    // With no speed reading the best evidence of motion is displacement
+    // beyond both fixes' uncertainty. Keep the anchor fixed so real, slow
+    // progress accumulates instead of being discarded one sample at a time.
+    const float uncertainty = std::max(6.f,std::max(anchorAccuracy,p.accuracy));
+    const float displacement = distance(pos,current);
+    const bool uncertain = missing && displacement <= uncertainty;
     // Freeze both legs while stationary. Use new fixes for signal status,
     // but don't move the route's tail, match progress or trigger arrival.
-    if (stopped && !gapOpen && v.signal != Signal::OffPath &&
-        distance(pos,current) <= (hadOutage ? 12.f : 35.f)) {
-        v.stopped = true;
+    if ((stopped || uncertain) && !gapOpen && v.signal != Signal::OffPath &&
+        displacement <= (hadOutage ? 12.f : 35.f)) {
+        v.stopped = stopped;
         v.signal = Signal::Good;
         hadOutage = false;
         lastGood = now;
@@ -296,9 +305,10 @@ void Journey::fix(int now, Fix p)
     if (v.leg == Leg::Out) {
         // Keep the last trusted position fixed until the runner returns or
         // confirms a plausible short, straight segment after an outage.
-        const float gap = distance(pos, current);
+        const float gap = displacement;
         const float limit = gapOpen || hadOutage ? 12.f :
-                            std::min(35.f, 12.f + 8.f * (now-lastGood));
+                            std::min(35.f, (missing ? std::max(12.f,uncertainty) : 12.f)
+                                          + 8.f * (now-lastGood));
         if (gap > limit) {
             gapOpen = true;
             v.signal = Signal::Gap;
@@ -322,7 +332,7 @@ void Journey::fix(int now, Fix p)
         gapOpen = hadOutage = v.canConnect = false;
         stableFixes = 0;
         v.deviation = 0;
-        if (stopped) pos = current;
+        if (stopped || uncertain) pos = current;
         profile(pos,p);
         v.climb = rounded(pos.climb);
         // Preserve a sharp corner between spaced samples. Otherwise a turn
@@ -345,6 +355,7 @@ void Journey::fix(int now, Fix p)
     v.stopped = stopped;
     lastGood = now;
     current = pos;
+    anchorAccuracy = p.accuracy;
     updateSpeed(now, p.speed);
     sketch();
 }
@@ -403,7 +414,8 @@ Cue Journey::tick(int now)
     }
     const Signal was = previous;
     previous = v.signal;
-    v.runSource = !samples ? PaceSource::Set :
+    v.runSource = !(latest.speed >= 0 && latest.speed <= 8.f) ? PaceSource::NoSpeed :
+                  !samples ? PaceSource::Set :
                   now-lastSpeed > 5 ? PaceSource::Recent :
                   v.learned ? PaceSource::Live : PaceSource::Learning;
     if (v.signal != Signal::Good) {

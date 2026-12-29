@@ -20,7 +20,7 @@ enum class Leg : uint8_t { Ready, Out, Back, Home };
 enum class Signal : uint8_t { Good, Searching, Lost, Gap, OffPath };
 enum class Cue : uint8_t { None, WalkTurn, RunTurn, WalkNow, Arrived, Lost, OffPath, RunAgain };
 enum class Advice : uint8_t { Open, LastWalk, RunOnly, Turn, Walk, Run, Tight, Late };
-enum class PaceSource : uint8_t { Set, Learning, Live, Recent };
+enum class PaceSource : uint8_t { Set, Learning, Live, Recent, NoSpeed };
 
 // Use the same rule for ETA calibration and workout splits.
 bool runningSample(const Preferences& prefs, float speed);
@@ -98,7 +98,7 @@ private:
     View v{};
     Fix latest{};
     float lonScale = 0, spacing = 6, progress = 0;
-    float runningSpeed = 0;
+    float runningSpeed = 0, anchorAccuracy = 0;
     int samples = 0, count = 0, lastFix = -100, lastGood = -100;
     int lastSpeed = -100;
     bool gapOpen = false, hadOutage = false;

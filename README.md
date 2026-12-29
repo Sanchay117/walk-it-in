@@ -46,7 +46,7 @@ Retrace the same route after pressing R1. Arrival near the start saves the trip 
 | --- | --- | --- |
 | ![Set pace](proof/assumed.png) | ![GPS pace](proof/measured.png) | ![Last pace](proof/paused.png) |
 
-The run label moves from **Set pace** to **Learning** as credible readings arrive. Slower samples can shorten the plan after three readings. Faster estimates need ten readings. **GPS pace** uses recent speed. **Last pace** means those readings are more than five seconds old. These labels describe the source of the estimate, not a probability of getting home on time.
+The run label moves from **Set pace** to **Learning** as credible readings arrive. Slower samples can shorten the plan after three readings. Faster estimates need ten readings. **GPS pace** uses recent speed. **Last pace** means those readings are more than five seconds old. **No speed** means GPS is supplying positions without usable speed. The run estimate then relies on the configured or last learned pace. The watch waits for displacement beyond the reported position uncertainty before adding distance. This can delay updates while you walk slowly. These labels describe the source of the estimate.
 
 ### When GPS drops out
 

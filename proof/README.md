@@ -1,6 +1,6 @@
 # Walk It In verification
 
-[Recorded results](verification.txt) cover 34 C++ tests and 14 native LVGL scenarios on an Apple Silicon Mac. The 80 captures are 240 x 240 simulator frames. The screenshots below are a selection. GPS readings and button presses are synthetic.
+[Recorded results](verification.txt) include a 36-test host run and a 14-scenario native LVGL run on an Apple Silicon Mac. The 80 captures are 240 x 240 simulator frames. The screenshots below are a selection. GPS readings and button presses are synthetic.
 
 | Scenario | What to look for |
 | --- | --- |
@@ -19,7 +19,7 @@
 | [Pace source](../checks/pace.txt) | Save [9:15/km](slow.png) and check Set pace, Learning, GPS pace and Last pace on the arrival screen. |
 | [GPS gap](../checks/gap.txt) | Lose GPS, inspect the [last fix](gap-map.png), cancel, then [confirm a straight segment](confirm.png) and resume with [estimated times](restored.png). |
 
-The [guidance tests](../Tests/Guidance_test.cpp) simulate seven steady speeds from 1.2 to 5 m/s, follow each Max run turn cue and check the return against the deadline minus the buffer. Additional cases cover a stop that triggers a single run-again cue, ordinary walking, a noisy stationary trace, invalid gap connections and automatic recovery. These are controlled simulations.
+The [guidance tests](../Tests/Guidance_test.cpp) simulate seven steady speeds from 1.2 to 5 m/s, follow each Max run turn cue and check the return against the deadline minus the buffer. Additional cases cover a stop that triggers a single run-again cue, ordinary walking, stationary traces with zero and missing speed, slow walking with positions alone, invalid gap connections and automatic recovery. These are controlled simulations.
 
 Run `./walk.sh check` and `./walk.sh watch` from the project root. Live scenarios use the local clock, so times and distances can vary. The [simulator checks](../checks/verify.py) inspect frames, memory peaks, haptic requests, persistence and recording defaults. The [FIT checks](../checks/fit_verifier.py) verify the file header, CRC, GPS timestamps, lap totals and agreement with the session, activity metadata and local summary. The [package checks](../checks/package.py) inspect the app identity, activity type, icons, service, GUI and CRC.
 

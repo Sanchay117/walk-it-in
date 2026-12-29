@@ -100,3 +100,14 @@ Verified WalkItIn_0.0.0-dev.uapp (266476 bytes), ID 94F20590A1BD1729, icons, ser
 The SDK and toolchain produced warnings including CMake initialization order,
 mock logger sprintf deprecation and Thumb branches to absolute symbols.
 No physical watch was tested.
+
+Additional position-only regression run after adding missing-speed handling
+26/36 Test #26: GpsRecovery.LongGapsDriftAndStaleFixesCannotConnect ..............   Passed    0.00 sec
+27/36 Test #27: Drift.StationaryPositionDoesNotGrantDistanceOrActivity ...........   Passed    0.00 sec
+28/36 Test #28: Drift.MissingSpeedInsideAccuracyDoesNotCreateMovement ............   Passed    0.00 sec
+29/36 Test #29: Drift.PositionOnlyWalkingAccumulatesAcrossUncertainFixes .........   Passed    0.00 sec
+100% tests passed, 0 tests failed out of 36
+[==========] 36 tests from 11 test suites ran. (718 ms total)
+[  PASSED  ] 36 tests.
+Verified WalkItIn_0.0.0-dev.uapp (266704 bytes), ID 94F20590A1BD1729, icons, service, GUI and CRC.
+47315eb9b4f060bc23f731e0a5e1c803239cac0b2314645a6c5926323b1654dd  Output/WalkItIn_0.0.0-dev.uapp

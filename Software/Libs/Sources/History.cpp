@@ -25,14 +25,24 @@ void Motion::start(int now)
 
 void Motion::sample(const View& v, float speed)
 {
-    const int dt = v.now-lastTime;
+    int dt = v.now-lastTime;
     if (dt <= 0) return;
     const int delta = std::max(0,v.covered-lastDistance);
     lastDistance = v.covered;
     lastTime = v.now;
-    if (dt > 5 || v.signal != Signal::Good) return;
-    if (speed < 0 || speed > 8 || !std::isfinite(speed))
+    if (dt > 5 || v.signal != Signal::Good) {
+        pendingSeconds = 0;
+        return;
+    }
+    if (speed < 0 || speed > 8 || !std::isfinite(speed)) {
+        // The route can hold several uncertain fixes before accepting movement.
+        // Use the whole interval so a slow walk never looks like a sprint.
+        pendingSeconds += dt;
+        if (!delta) return;
+        dt = std::min(pendingSeconds,std::max(1,static_cast<int>(delta/0.45f)));
         speed = std::min(8.f,static_cast<float>(delta)/dt);
+    }
+    pendingSeconds = 0;
     if (runningSample(v.prefs,speed)) {
         run += speed*dt;
         runTime += dt;

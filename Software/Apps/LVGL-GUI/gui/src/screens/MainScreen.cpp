@@ -39,6 +39,7 @@ const char* paceSource(PaceSource source)
     case PaceSource::Learning: return "Learning";
     case PaceSource::Live: return "GPS pace";
     case PaceSource::Recent: return "Last pace";
+    case PaceSource::NoSpeed: return "No speed";
     default: return "Set pace";
     }
 }
