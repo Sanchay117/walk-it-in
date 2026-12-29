@@ -113,9 +113,17 @@ The launcher defaults to the parent directory for `UNA_ROOT` and its `una-sdk` f
 
 [Verification results](proof/README.md) cover the simulator and development package. Test GPS acquisition, alert strength, return tracking, button labels and power consumption on a physical watch before relying on it outdoors.
 
-## Development build
+## Watch release
 
-The watch and simulator use [the same manifest](app-manifest.json) for UNA app `94F20590A1BD1729` under `sanc117`. Firmware floor is 1.4.0. The watch build writes `Output/WalkItIn_0.0.0-dev.uapp` locally. Before a release, update the manifest version and binary name and rebuild from a clean version tag.
+The watch and simulator use [the same manifest](app-manifest.json) for UNA app `94F20590A1BD1729` under `sanc117`. The minimum kernel version is 1.4.0. For version 1.0.0, use a fresh clone at tag `apps-v1.0.0` with the pinned SDK above.
+
+```sh
+./walk.sh watch
+./walk.sh check
+python3 checks/package.py --store
+```
+
+The upload archive is `Output/Store/WalkItIn_1.0.0.zip`. It contains the watch binary, manifest and launcher icon. Preview screenshots go on the store's Details tab. The packaging command checks the tag and working tree, verifies the archive and refuses to overwrite an existing ZIP.
 
 [Journey](Software/Libs/Sources/Journey.cpp) handles route matching and time estimates. [Service](Software/Libs/Sources/Service.cpp) connects the sensors, clock, vibration, [history](Software/Libs/Sources/History.cpp) and [FIT recording](Software/Libs/Sources/Recording.cpp). [MainScreen](Software/Apps/LVGL-GUI/gui/src/screens/MainScreen.cpp) draws the watch interface. [Launcher.swift](tools/Launcher.swift) generates the watch icons.
 

@@ -36,6 +36,7 @@ project(${APP_NAME})
 
 # Set up version
 una_app_setup_version(BUILD_VERSION ${CMAKE_CURRENT_SOURCE_DIR})
+file(WRITE "${CMAKE_BINARY_DIR}/watch-version.txt" "${BUILD_VERSION}\n")
 
 # Build service
 set(SERVICE_SOURCES

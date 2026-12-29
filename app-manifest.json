@@ -4,13 +4,13 @@
     "activity"
   ],
   "name": "Walk It In",
-  "icon": "Resources/icon_60x60.png",
-  "binary": "WalkItIn_0.0.0-dev.uapp",
-  "appVersion": "0.0.0-dev",
+  "icon": "icon.png",
+  "binary": "WalkItIn_1.0.0.uapp",
+  "appVersion": "1.0.0",
   "requiredHardware": [
     "GPS"
   ],
-  "description": "Choose a home time and walking finish. See when to turn, how much climbing is left and when you can walk. Track weekly streaks and optionally save your GPS workout as a FIT file.",
+  "description": "Set a time to be home and head out. Walk It In learns your walking and running pace, tells you when to turn, and shows how far to run before you can walk the rest.",
   "id": "94F20590A1BD1729",
   "supportsLaps": true,
   "supportsDistance": true,
