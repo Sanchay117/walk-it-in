@@ -55,11 +55,13 @@ struct View {
     Leg leg = Leg::Ready;
     Signal signal = Signal::Searching;
     PaceSource runSource = PaceSource::Set;
+    uint8_t direction = 0; // compass sector, clockwise from north
+    bool canConnect = false, estimated = false;
     bool learned = false, demo = false, saved = true, stopped = false;
     bool endedEarly = false, logged = false, fitSaved = false;
     uint8_t points = 0;
     MapPoint map[40]{};
-    MapPoint here{};
+    MapPoint here{}, anchor{};
 };
 
 struct Fix {
@@ -77,6 +79,7 @@ public:
     void lose();
     bool start(int now, int deadline);
     bool turn(int now);
+    bool connectGap(int now);
     bool finishHere(int now);
     Cue tick(int now);
     const View& view() const { return v; }
@@ -98,6 +101,9 @@ private:
     float runningSpeed = 0;
     int samples = 0, count = 0, lastFix = -100, lastGood = -100;
     int lastSpeed = -100;
+    bool gapOpen = false, hadOutage = false;
+    int stableFixes = 0, candidateAt = -1;
+    Point candidatePoint{};
     bool walkAlert = false, runAlert = false, walkReady = false, arrived = false;
     int changeSince = -1;
     bool runAgain = false;

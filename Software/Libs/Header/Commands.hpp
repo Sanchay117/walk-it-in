@@ -7,7 +7,7 @@
 
 namespace Walk {
 constexpr SDK::MessageType::Type UpdateId = 1, ProgressId = 2, ActionId = 16;
-enum class Task : uint8_t { Start, Turn, Reset, Save, Demo, Sync, Browse, FinishHere };
+enum class Task : uint8_t { Start, Turn, Reset, Save, Demo, Sync, Browse, FinishHere, ConnectGap };
 enum class Notice : uint8_t { None, NoFix, TooNear, TooSoon, SaveFailed, FitFailed };
 
 struct Update : SDK::MessageBase {

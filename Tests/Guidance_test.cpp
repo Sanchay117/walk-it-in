@@ -86,6 +86,65 @@ TEST(Calibration, SlowPaceCanBeSavedWithoutReversingWalkAndRun)
     EXPECT_EQ(Settings(k.kernel).read().run,555);
 }
 
+TEST(GpsRecovery, ShortGapNeedsFreshStableFixesAndExplicitConsent)
+{
+    Journey j;
+    j.reset({});
+    fix(j,0,0,0);
+    ASSERT_TRUE(j.start(0,1800));
+    for (int t=1;t<=12;++t) { fix(j,t,t*3,3); j.tick(t); }
+    ASSERT_EQ(j.tick(18),Cue::Lost);
+    for (int t=25;t<=27;++t) {
+        fix(j,t,80,0);
+        j.tick(t);
+        EXPECT_EQ(j.view().signal,Signal::Gap);
+        EXPECT_EQ(j.view().direction,6);
+        EXPECT_EQ(j.view().deviation,44);
+        EXPECT_EQ(j.view().remaining,36);
+        EXPECT_EQ(j.view().forecast.runAt,0);
+        EXPECT_EQ(j.view().canConnect,t==27);
+        EXPECT_FALSE(j.turn(t));
+        if (t<27) EXPECT_FALSE(j.connectGap(t));
+    }
+    ASSERT_TRUE(j.connectGap(27));
+    j.tick(27);
+    EXPECT_FALSE(j.connectGap(27));
+    EXPECT_TRUE(j.view().estimated);
+    EXPECT_EQ(j.view().remaining,80);
+    EXPECT_EQ(j.view().signal,Signal::Good);
+    EXPECT_GT(j.view().forecast.walkAt,27);
+    ASSERT_TRUE(j.turn(27));
+    for(int t=28;t<=47;++t) { fix(j,t,80-(t-27)*4,4); j.tick(t); }
+    EXPECT_EQ(j.view().leg,Leg::Home);
+    EXPECT_EQ(j.view().covered,160);
+}
+
+TEST(GpsRecovery, LongGapsDriftAndStaleFixesCannotConnect)
+{
+    Journey j;
+    j.reset({});
+    fix(j,0,0,0);
+    ASSERT_TRUE(j.start(0,1800));
+    for(int t=1;t<=10;++t) { fix(j,t,t*3,3); j.tick(t); }
+    j.lose();
+    for(int t=35;t<=40;++t) { fix(j,t,190,3); j.tick(t); }
+    EXPECT_FALSE(j.connectGap(40));
+    for(int t=41;t<=45;++t) { fix(j,t,95,0,25); j.tick(t); }
+    EXPECT_FALSE(j.connectGap(45));
+    for(int t=46;t<=49;++t) { fix(j,t,90,0); j.tick(t); }
+    EXPECT_TRUE(j.view().canConnect);
+    EXPECT_FALSE(j.connectGap(52));
+    fix(j,53,34,0);
+    j.tick(53);
+    EXPECT_EQ(j.view().signal,Signal::Good);
+    EXPECT_FALSE(j.view().estimated);
+    EXPECT_EQ(j.view().covered,30);
+    // An isolated jump without a real loss must not offer a connector.
+    for(int t=54;t<70;++t) { fix(j,t,100,4); j.tick(t); }
+    EXPECT_FALSE(j.view().canConnect);
+    EXPECT_EQ(j.view().signal,Signal::Gap);
+}
+
 TEST(Drift, StationaryPositionDoesNotGrantDistanceOrActivity)
 {
     Journey j;

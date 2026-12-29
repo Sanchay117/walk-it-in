@@ -13,7 +13,7 @@ public:
     void progress(const Walk::Progress&) override;
 
 private:
-    enum class Page { Main, Menu, Edit, End, Week, History };
+    enum class Page { Main, Menu, Edit, End, Week, History, Connect };
     Walk::Progress log{};
     int cursor = 0;
     Model& model;

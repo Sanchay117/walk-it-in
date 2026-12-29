@@ -14,6 +14,7 @@ expected = {
     "demo": [1, 3, 4], "live": [3, 5, 4], "detour": [3, 6, 4],
     "options": [], "turn": [1, 2], "plans": [], "hill": [],
     "fit": [3, 4], "restore": [], "manual": [], "discard": [], "drift": [], "pace": [],
+    "gap": [5],
 }
 frames = 0
 for name, wanted in expected.items():
@@ -38,6 +39,10 @@ for name, wanted in expected.items():
         frames += 1
     print(f"{name} passed with {len(shots)} capture(s), cues {cues}, peak {peak.group(1)} B")
 
+if (run / "gap/console.log").read_text().count("Connected gap with user confirmation") != 1:
+    raise SystemExit("Expected one confirmed connection after cancellation")
+if (run / "gap/gap.png").read_bytes() == (run / "gap/restored.png").read_bytes():
+    raise SystemExit("The gap warning did not clear")
 if json.loads((run / "pace/fs/preferences.json").read_text())["values"]["run"] != 555:
     raise SystemExit("The 9:15/km running pace did not persist")
 pace_labels = set()

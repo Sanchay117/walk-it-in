@@ -7,6 +7,12 @@ namespace {
 constexpr float MetresPerDegree = 111195.f;
 int rounded(float metres) { return static_cast<int>(metres + 0.5f); }
 float clamp(float x, float low, float high) { return std::max(low, std::min(x, high)); }
+uint8_t sector(float east, float north)
+{
+    if (std::fabs(east) <= 0.414214f*std::fabs(north)) return north>=0 ? 0 : 4;
+    if (std::fabs(north) <= 0.414214f*std::fabs(east)) return east>=0 ? 2 : 6;
+    return east>=0 ? (north>=0 ? 1 : 3) : (north>=0 ? 7 : 5);
+}
 }
 
 Forecast predict(int now, int deadline, int reserve, float metres,
@@ -61,6 +67,9 @@ void Journey::reset(Preferences prefs)
     lastSpeed = lastFix = lastGood = -100;
     walkAlert = runAlert = walkReady = arrived = runAgain = false;
     changeSince = -1;
+    gapOpen = hadOutage = false;
+    stableFixes = 0;
+    candidateAt = -1;
     previous = Signal::Searching;
     current = {};
     elevationReady = false;
@@ -165,6 +174,28 @@ bool Journey::turn(int now)
     return true;
 }
 
+bool Journey::connectGap(int now)
+{
+    // The user must explicitly confirm that the missed section was straight.
+    if (v.leg != Leg::Out || v.signal != Signal::Gap || !v.canConnect ||
+        now-lastFix>2 || now-lastGood>120) return false;
+    if (distance(current,route[count-1])>0) append(current);
+    current = toLocal(latest);
+    current.climb = descent;
+    append(current);
+    elevationReady = false;
+    trend = 0;
+    lastGood = now;
+    v.signal = Signal::Good;
+    v.deviation = 0;
+    v.stopped = latest.speed>=0 && latest.speed<0.45f;
+    v.estimated = true;
+    gapOpen = hadOutage = v.canConnect = false;
+    stableFixes = 0;
+    sketch();
+    return true;
+}
+
 // Search locally in path order. Selecting the closest point on the entire
 // track would skip a loop at a crossing or jump home across a river bend.
 bool Journey::match(Point p, int now)
@@ -185,6 +216,7 @@ bool Journey::match(Point p, int now)
             std::fabs(s-progress) < std::fabs(candidate-progress))) {
             best = d;
             candidate = s;
+            v.direction = sector(a.x+t*dx-p.x,a.y+t*dy-p.y);
             climb = a.climb + t*(b.climb-a.climb);
         }
     }
@@ -230,6 +262,9 @@ void Journey::updateSpeed(int now, float speed)
 
 void Journey::lose()
 {
+    v.canConnect = false;
+    stableFixes = 0;
+    if (v.leg == Leg::Out) hadOutage = true;
     if (v.leg != Leg::Home)
         v.signal = v.leg == Leg::Ready ? Signal::Searching : Signal::Lost;
 }
@@ -242,6 +277,7 @@ void Journey::fix(int now, Fix p)
         lose();
         return;
     }
+    if (v.leg == Leg::Out && now-lastFix>5) hadOutage = true;
     lastFix = now;
     latest = p;
     if (v.leg == Leg::Ready) { v.signal = Signal::Good; return; }
@@ -249,20 +285,44 @@ void Journey::fix(int now, Fix p)
     const bool stopped = p.speed >= 0 && p.speed < 0.45f;
     // Freeze both legs while stationary. Use new fixes for signal status,
     // but don't move the route's tail, match progress or trigger arrival.
-    if (stopped && v.signal == Signal::Good && distance(pos,current) <= 35.f) {
+    if (stopped && !gapOpen && v.signal != Signal::OffPath &&
+        distance(pos,current) <= (hadOutage ? 12.f : 35.f)) {
         v.stopped = true;
+        v.signal = Signal::Good;
+        hadOutage = false;
         lastGood = now;
         return;
     }
     if (v.leg == Leg::Out) {
-        // Never bridge a GPS outage with a fictitious straight-line shortcut.
+        // Keep the last trusted position fixed until the runner returns or
+        // confirms a plausible short, straight segment after an outage.
         const float gap = distance(pos, current);
-        const float limit = std::min(35.f, 12.f + 8.f * (now-lastGood));
+        const float limit = gapOpen || hadOutage ? 12.f :
+                            std::min(35.f, 12.f + 8.f * (now-lastGood));
         if (gap > limit) {
+            gapOpen = true;
             v.signal = Signal::Gap;
             v.deviation = rounded(gap);
+            v.direction = sector(current.x-pos.x,current.y-pos.y);
+            const int elapsed = now-lastGood;
+            if (!hadOutage || elapsed<5 || elapsed>120 || gap>150 ||
+                gap > 8.f*elapsed+5 || p.accuracy>15) {
+                stableFixes = 0;
+            } else if (candidateAt != now) {
+                if (now-candidateAt>2 || distance(candidatePoint,pos)>12.f)
+                    stableFixes = 0;
+                ++stableFixes;
+                candidateAt = now;
+                candidatePoint = pos;
+            }
+            v.canConnect = stableFixes >= 3;
+            sketch();
             return;
         }
+        gapOpen = hadOutage = v.canConnect = false;
+        stableFixes = 0;
+        v.deviation = 0;
+        if (stopped) pos = current;
         profile(pos,p);
         v.climb = rounded(pos.climb);
         // Preserve a sharp corner between spaced samples. Otherwise a turn
@@ -292,7 +352,9 @@ void Journey::fix(int now, Fix p)
 void Journey::sketch()
 {
     if (!count) return;
-    float left = current.x, right = current.x, top = current.y, bottom = current.y;
+    const Point location = v.signal == Signal::Gap ? toLocal(latest) : current;
+    float left = std::min(current.x,location.x), right = std::max(current.x,location.x);
+    float top = std::max(current.y,location.y), bottom = std::min(current.y,location.y);
     for (int i = 0; i < count; ++i) {
         left = std::min(left, route[i].x);
         right = std::max(right, route[i].x);
@@ -307,7 +369,8 @@ void Journey::sketch()
     v.points = std::min(static_cast<int>(sizeof(v.map)/sizeof(v.map[0])), count);
     for (int i = 0; i < v.points; ++i)
         v.map[i] = plot(route[i * (count-1) / std::max(1, v.points-1)]);
-    v.here = plot(current);
+    v.here = plot(location);
+    v.anchor = plot(current);
 }
 
 bool Journey::finishHere(int now)
@@ -325,6 +388,7 @@ Cue Journey::tick(int now)
     if (v.endedEarly) return Cue::None;
     if (v.leg != Leg::Home) v.now = now;
     if (now - lastFix > 5) lose();
+    if (now-lastFix>2 || now-lastGood>120) v.canConnect = false;
     if (v.leg == Leg::Ready) return Cue::None;
     const float length = route[count-1].station;
     const float tail = v.leg == Leg::Out ? distance(current, route[count-1]) : 0;

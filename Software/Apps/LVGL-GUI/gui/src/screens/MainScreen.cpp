@@ -31,6 +31,7 @@ const char* const finishes[] = {"Walk home","Last 5 min","Last 1 km","Max run"};
 const char* const prompts[] = {"Walk all the way back","Walk for five minutes","Walk the last km","Run the whole way"};
 constexpr int Items = sizeof(names)/sizeof(names[0]);
 constexpr int Pages = 4;
+const char* const compass[] = {"N","NE","E","SE","S","SW","W","NW"};
 
 const char* paceSource(PaceSource source)
 {
@@ -100,6 +101,9 @@ MainScreen::MainScreen(Model& m) : model(m)
 
 void MainScreen::update(const View& next, Notice n)
 {
+    if (page == Page::Connect && !next.canConnect) page = Page::Main;
+    if (next.signal == Signal::Good && (v.signal == Signal::Gap || v.signal == Signal::OffPath))
+        tab = 0;
     if (!synced || (v.leg != Leg::Ready && next.leg == Leg::Ready))
         target = ((next.now + 1800 + 299) / 300) * 300;
     if (next.leg != v.leg) {
@@ -174,7 +178,10 @@ void MainScreen::key(uint8_t k)
     notice = Notice::None;
     held = 0;
     const bool ok = k == Btn::R1;
-    if (page == Page::End && k == Btn::L2 && !v.demo) {
+    if (page == Page::Connect) {
+        if (ok && v.canConnect) model.send(Task::ConnectGap);
+        if (ok || k == Btn::R2) page = Page::Main;
+    } else if (page == Page::End && k == Btn::L2 && !v.demo) {
         model.send(Task::Reset);
         page = Page::Main;
     } else if (k == Btn::L1 || k == Btn::L2) {
@@ -206,6 +213,9 @@ void MainScreen::key(uint8_t k)
         else model.exitApp();
     } else if (!ok) {
         page = Page::End;
+    } else if (v.signal != Signal::Good) {
+        if (v.signal == Signal::Gap && v.canConnect && tab != 1) page = Page::Connect;
+        else tab = tab==1 ? 0 : 1;
     } else if (v.leg == Leg::Out) {
         model.send(Task::Turn);
     } else {
@@ -220,7 +230,17 @@ void MainScreen::draw(Face& f) const
     if (page == Page::Week) week(f);
     else if (page == Page::History) history(f);
     else if (page == Page::Menu || page == Page::Edit) options(f);
-    else if (page == Page::End) {
+    else if (page == Page::Connect) {
+        char gap[32];
+        std::snprintf(gap,sizeof gap,"%d m missing",v.deviation);
+        f.edges(false,sun,gray);
+        f.text(120,30,small,"GPS GAP",sun,2);
+        f.text(120,63,bold,"Straight path?");
+        f.text(120,94,body,gap);
+        f.text(120,119,small,"Estimate with a line",gray);
+        f.pill(158,165,SELECT_KEY "  Connect",sun);
+        f.text(120,197,body,BACK_KEY "  Cancel");
+    } else if (page == Page::End) {
         const bool save = !v.demo && v.covered >= 25;
         f.edges(false,save ? mint : coral,white);
         f.text(120,40,body,v.demo ? "DEMO" : "WALK IT IN",gray,1);
@@ -325,8 +345,8 @@ void MainScreen::live(Face& f) const
     timeOfDay(walk,pred.walkAt+59);
     timeOfDay(run,pred.runAt+59);
     distance(metres,v.remaining);
-    std::snprintf(str,sizeof str,"%s %s",v.demo ? "DEMO BY" : "HOME BY",by);
-    f.text(120,24,small,str,white);
+    std::snprintf(str,sizeof str,"%s %s",v.demo ? "DEMO BY" : v.estimated ? "EST. BY" : "HOME BY",by);
+    f.text(120,24,small,str,v.estimated ? sun : white);
     f.person(48,52,false);
     f.person(151,52,true);
     f.text(88,52,body,"Walk",mint);
@@ -371,7 +391,8 @@ void MainScreen::live(Face& f) const
     f.pill(169,178,hint,color);
     const bool canWalk = !maxRun && pred.runFirst + 10 < v.remaining;
     f.text(120,200,body,out ? SELECT_KEY "  Turn back" :
-           pred.advice == Advice::Run && canWalk ? "then walk" : "Heading home");
+           pred.advice == Advice::Run && canWalk ? "then walk" :
+           pred.advice == Advice::Tight || pred.advice == Advice::Late ? "Run back" : "Heading home");
 }
 
 void MainScreen::plan(Face& f) const
@@ -380,7 +401,7 @@ void MainScreen::plan(Face& f) const
     const auto& p = v.forecast;
     const bool out = v.leg == Leg::Out;
     const bool achievable = p.planSlack >= 0;
-    f.text(120,25,small,v.demo ? "DEMO PLAN" : "YOUR PLAN",mint,1);
+    f.text(120,25,small,v.demo ? "DEMO PLAN" : v.estimated ? "EST. ROUTE" : "YOUR PLAN",v.estimated ? sun : mint,1);
     f.text(120,54,bold,finishes[int(v.prefs.finish)]);
     f.line(45,74,195,74,1,line);
     if (out) {
@@ -409,9 +430,11 @@ void MainScreen::route(Face& f) const
     char metres[16];
     distance(metres,v.remaining);
     const bool good = v.signal == Signal::Good;
-    f.text(120,25,small,v.demo ? "DEMO TRAIL" : "YOUR TRAIL",white,1);
+    f.text(120,25,small,v.demo ? "DEMO TRAIL" : v.estimated ? "EST. TRAIL" : "YOUR TRAIL",v.estimated ? sun : white,1);
     f.text(120,52,body,good ? (v.leg == Leg::Out ? "Outbound" : "Heading home") :
-           v.signal == Signal::OffPath ? "Off route" : "Last known trail",good ? gray : coral);
+           v.signal == Signal::OffPath ? "Off route" :
+           v.signal == Signal::Gap ? "Green marks last fix" : "Last known trail",
+           good ? gray : v.signal == Signal::Gap ? mint : coral);
     for (int i=1;i<v.points;i++) {
         auto a = v.map[i-1], b = v.map[i];
         f.line(120+a.x,117+a.y,120+b.x,117+b.y,4,good ? mint : gray);
@@ -425,11 +448,17 @@ void MainScreen::route(Face& f) const
         f.dot(x,y,8,black);
         f.dot(x,y,6,sun);
         f.dot(x,y,2,black);
+        if (v.signal==Signal::Gap) {
+            f.dot(120+v.anchor.x,117+v.anchor.y,7,black);
+            f.dot(120+v.anchor.x,117+v.anchor.y,5,mint);
+        }
         x=120+v.here.x; y=117+v.here.y;
         f.dot(x,y,8,black);
         f.dot(x,y,6,good ? white : coral);
     }
-    f.text(120,189,bold,good ? metres : "Check GPS");
+    const bool guide = v.signal==Signal::Gap || v.signal==Signal::OffPath;
+    if (guide) std::snprintf(metres,sizeof metres,"%d m %s",v.deviation,compass[v.direction]);
+    f.text(120,189,bold,good || guide ? metres : "Check GPS");
     if (good && v.climb) std::snprintf(metres,sizeof metres,"%d m up",v.climb);
     f.text(120,209,small,good && v.climb ? metres : "North up",good && v.climb ? sun : gray);
 }
@@ -462,10 +491,19 @@ void MainScreen::warning(Face& f) const
     timeOfDay(by,v.deadline);
     std::snprintf(str,sizeof str,"%s %s",v.demo ? "DEMO BY" : "HOME BY",by);
     f.text(120,30,body,str);
+    if (v.signal==Signal::Gap || off) {
+        f.text(120,62,title,off ? "Off route" : "GPS gap",sun);
+        std::snprintf(str,sizeof str,"%d m %s",v.deviation,compass[v.direction]);
+        f.text(120,100,big,str);
+        f.text(120,127,body,off ? "Rejoin the trail" : "Back to last fix");
+        f.pill(162,177,v.canConnect ? SELECT_KEY "  Gap options" : SELECT_KEY "  See trail",sun);
+        f.text(120,197,small,"ETAs hidden",gray);
+        return;
+    }
     f.dot(120,73,18,sun);
     f.text(120,73,title,"!",black);
-    f.text(120,117,title,lost ? "GPS lost" : off ? "Off route" : "GPS gap",sun);
-    f.text(120,149,body,lost ? "Waiting for a fix" : off ? "Rejoin your trail" : "Return to last fix");
+    f.text(120,117,title,lost ? "GPS lost" : "Finding GPS",sun);
+    f.text(120,149,body,"Waiting for a fix");
     f.text(120,185,body,"ETAs hidden",gray);
 }
 

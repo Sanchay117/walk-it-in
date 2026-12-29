@@ -139,6 +139,10 @@ void Service::action(const Walk::Action& request, Settings& settings, int now)
         if (trip.view().leg == Leg::Out && !trip.turn(demo ? trip.view().now : now))
             notice = trip.view().signal != Signal::Good ? Notice::NoFix : Notice::TooNear;
         break;
+    case Task::ConnectGap:
+        if (!trip.connectGap(now)) notice = Notice::NoFix;
+        else LOG_INFO("Connected gap with user confirmation\n");
+        break;
     case Task::Reset:
         fit.discard();
         tracking = logged = false;
