@@ -2,13 +2,17 @@
 
 **Can I still walk home by eight?** Set a deadline on your UNA Watch and head out. Walk It In shows when you would get back by walking or running along your trail. Stop for a coffee and the clock keeps going. On the way back, the watch tells you how much farther to run before you can walk the rest.
 
-| Time to turn | After a three-minute wait | Last kilometre |
-| --- | --- | --- |
-| ![Walking would get you home by 07:58](proof/last-walk.png) | ![Run 500 m to earn back three minutes](proof/run-first.png) | ![Walk the rest](proof/walk.png) |
+[![Play the Walk It In demo for UNA Watch](proof/film.jpg)](https://github.com/Sanchay117/walk-it-in/raw/refs/heads/main/proof/walk-it-in.mp4)
+
+[Watch the 35-second demo](proof/walk-it-in.mp4) (MP4, 8 MB). The film shows an accelerated trip captured in the UNA simulator, with a 3D watch render and an original soundtrack.
 
 ## Try the one-minute demo
 
 On a Mac with the [build tools](#build-and-verify) installed, double-click [Try Demo.command](Try%20Demo.command) or run `./walk.sh demo`. Watch the first trip without pressing anything. It plays at 30x speed with short holds at the key decisions.
+
+| Time to turn | After a three-minute wait | Last kilometre |
+| --- | --- | --- |
+| ![Walking would get you home by 07:58](proof/last-walk.png) | ![Run 500 m to earn back three minutes](proof/run-first.png) | ![Walk the rest](proof/walk.png) |
 
 1. At 07:40 you're at a crossing 1.5 km from home. Walking takes 18 minutes and running takes nine. Your deadline is 08:00 with two minutes in reserve.
 2. You wait three minutes. At 07:43 you need to run 500 m before walking.
