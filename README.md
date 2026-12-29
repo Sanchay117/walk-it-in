@@ -38,7 +38,7 @@ Retrace the same route after pressing R1. Arrival near the start saves the trip 
 
 - **Finish** offers Walk home, Last 5 min, Last 1 km or Max run. The five-minute option uses your walking pace to estimate the walking distance. Max run plans to run the entire return.
 - **Turn in** counts how much longer you can keep running away from the start. Every extra metre adds to the return too. **Stop up to** shows how long you can stay in place. Both estimates protect your buffer. When the full cooldown no longer fits, the watch shortens the walk.
-- **Paces** default to 12:00 min/km walking and 6:00 running. The walking target stays fixed. With Max run the watch learns from steady movement, including slow jogging. For mixed trips, it uses the selected walking pace to help distinguish walking and running. These are speed-based estimates.
+- **Paces** start at 12:00 min/km walking and 6:00 running. On mixed trips the watch learns your walking and running speeds separately, then updates the arrival estimates, turn time and distance to run. Each new outing starts from your saved settings. Max run learns only the running pace, including slow jogging.
 - **Alerts** warn at 30 seconds of spare time for the walking plan and 20 seconds for an all-running return. Press R1 to mark the turn. On the way back, a double click signals you can walk. If a stop or slowdown means you need to run again, a distinct 750 ms vibration warns you once after the change persists. Mute these under Setup > Haptics.
 - **Timing** uses seconds and includes your buffer, two minutes by default. Running distance rounds up to 10 m and arrival times round up to the minute. A filtered GPS elevation profile adds four seconds per metre of expected climbing.
 
@@ -48,7 +48,15 @@ Retrace the same route after pressing R1. Arrival near the start saves the trip 
 | --- | --- | --- |
 | ![Set pace](proof/assumed.png) | ![GPS pace](proof/measured.png) | ![Last pace](proof/paused.png) |
 
-The run label moves from **Set pace** to **Learning** as credible readings arrive. Slower samples can shorten the plan after three readings. Faster estimates need ten readings. **GPS pace** uses recent speed. **Last pace** means those readings are more than five seconds old. **No speed** means GPS is supplying positions without usable speed. The run estimate then relies on the configured or last learned pace. The watch waits for displacement beyond the reported position uncertainty before adding distance. This can delay updates while you walk slowly. These labels describe the source of the estimate.
+Each column starts at **Set pace** and switches to **Learning** as readings arrive. A slower pace can shorten the plan after five walking readings or three running readings. The watch waits for ten readings before using a faster pace at the start of a stretch. **GPS pace** uses recent movement. **Last pace** means the last usable reading for that gait is more than five seconds old. **No speed** means GPS is supplying positions without usable speed. The watch keeps the last estimate or the saved setting.
+
+| Walking home | Learned paces | Stopped |
+| --- | --- | --- |
+| ![Walking estimate uses GPS](proof/walking.png) | ![Walking at 16:40 per km](proof/walking-pace.png) | ![Last pace retained at a stop](proof/walking-stop.png) |
+
+For example, with 1 km to go, a 12:00/km setting predicts a 12-minute walk. If you actually walk at 1 m/s, that kilometre takes 16 minutes 40 seconds. The watch revises your arrival time as you walk. If you now need to run to keep your buffer, it tells you how far.
+
+Walking estimates smooth the middle speed of the last five usable walking readings. Stops, missing speeds and fixes with more than 15 m of reported uncertainty do not train either pace. Without speed, the watch waits for movement beyond the position uncertainty before adding distance. This can delay updates. Walking and running are inferred from speed and your selected paces. A brisk walk and a slow jog can look alike to GPS.
 
 ### When GPS drops out
 
