@@ -2,9 +2,9 @@
 
 **Can I still walk home by eight?** Set a deadline on your UNA Watch and head out. Walk It In shows when you would get back by walking or running along your trail. Stop for a coffee and the clock keeps going. On the way back, the watch tells you how much farther to run before you can walk the rest.
 
-[![Play the Walk It In demo for UNA Watch](proof/film.jpg)](https://github.com/Sanchay117/walk-it-in/raw/refs/heads/main/proof/walk-it-in.mp4)
+[![Play the Walk It In launch film for UNA Watch](proof/film.jpg)](https://github.com/Sanchay117/walk-it-in/raw/refs/heads/main/proof/walk-it-in.mp4)
 
-[Watch the 35-second demo](proof/walk-it-in.mp4) (MP4, 8 MB). The film shows an accelerated trip captured in the UNA simulator, with a 3D watch render and an original soundtrack.
+[Watch the 24-second launch film](proof/walk-it-in.mp4) (1080p, 9.5 MB). The watch follows a simulated GPS trip. For clarity, the film redraws the app’s screen at high resolution on a 3D watch with the hardware button labels. The screenshots below show the native simulator display.
 
 ## Try the one-minute demo
 
