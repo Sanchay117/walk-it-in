@@ -271,7 +271,7 @@ void MainScreen::draw(Face& f) const
                               notice == Notice::TooNear ? "Go 25 m first" :
                               notice == Notice::TooSoon ? "Set a later time" :
                               notice == Notice::FitFailed ? "FIT failed" : "Save failed";
-        const int y = v.leg == Leg::Ready && page == Page::Main ? 184 : 163;
+        const int y = v.leg == Leg::Ready && page == Page::Main ? 184 : 169;
         f.bar(120,y,192,39,17,black);
         f.pill(y,184,message,sun);
     }
