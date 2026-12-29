@@ -1,0 +1,17 @@
+0 gps replay walking.csv
+0 gps fix on
+300 click R1
+1900 click R1
+20700 screenshot running
+27400 click R1
+33800 screenshot learning
+43500 screenshot adapted
+44000 click L2
+44400 click L2
+46000 screenshot paces
+47800 click R1
+60000 screenshot paused
+60500 click R2
+61000 click L2
+62500 screenshot saved-target
+63200 exit

@@ -63,6 +63,10 @@ void Journey::reset(Preferences prefs)
     count = samples = 0;
     spacing = 6;
     progress = runningSpeed = 0;
+    walkSamples = walkIndex = 0;
+    walkingSpeed = 0;
+    usedWalk = usedRun = false;
+    lastWalk = -100;
     lastSpeed = lastFix = lastGood = -100;
     walkAlert = runAlert = walkReady = arrived = runAgain = false;
     changeSince = -1;
@@ -82,6 +86,7 @@ void Journey::configure(Preferences prefs)
     if (v.leg != Leg::Ready) return;
     v.prefs = prefs;
     v.runPace = prefs.run;
+    v.walkPace = prefs.walk;
 }
 
 Journey::Point Journey::toLocal(Fix p) const
@@ -247,14 +252,45 @@ bool runningSample(const Preferences& prefs, float speed)
     // Max run is an explicit intention to run the entire route. For mixed
     // outings allow slow jogs above walking speed, including close manual paces.
     if (prefs.finish == Finish::MaxRun) return speed >= 0.6f;
-    const float midway = 2000.f / (prefs.walk + prefs.run);
-    return speed >= std::min(1.75f, std::min(1100.f/prefs.walk, midway));
+    // The configured speeds remain the reference between gaits. A learned
+    // pace must not move the boundary and start training the other gait.
+    const float midway = 0.5f*(1000.f/prefs.walk + 1000.f/prefs.run);
+    return speed >= std::min(1.75f,midway);
+}
+
+void Journey::updateWalk(int now, float speed)
+{
+    if (now==lastWalk || v.prefs.finish==Finish::MaxRun || speed<0.45f) return;
+    if (now-lastWalk>5 || lastSpeed>lastWalk) {
+        walkSamples = walkIndex = 0;
+    }
+    lastWalk = now;
+    walkWindow[walkIndex] = speed;
+    walkIndex = (walkIndex+1)%5;
+    walkSamples = std::min(10,walkSamples+1);
+    if (walkSamples<5) return;
+
+    // A single sluggish fix at a crossing should not trigger a run alert.
+    // Smooth the median of the last five qualifying walking readings.
+    float ordered[5];
+    std::copy_n(walkWindow,5,ordered);
+    std::sort(ordered,ordered+5);
+    walkingSpeed = walkSamples==5 ? ordered[2] : walkingSpeed+0.25f*(ordered[2]-walkingSpeed);
+    const int measured = std::max(v.runPace+15,rounded(1000.f/walkingSpeed));
+    if (measured>v.walkPace || walkSamples>=10) {
+        v.walkPace = measured;
+        usedWalk = true;
+    }
 }
 
 void Journey::updateSpeed(int now, float speed)
 {
-    if (now == lastSpeed || latest.accuracy > 15 || !(speed <= 6.7f) ||
-        !runningSample(v.prefs,speed)) return;
+    if (now==lastSpeed || now==lastWalk || latest.accuracy>15 ||
+        !(speed>=0.45f && speed<=6.7f)) return;
+    if (!runningSample(v.prefs,speed)) {
+        updateWalk(now,speed);
+        return;
+    }
     // Recalibrate after a long pause. Retain the previous estimate until
     // enough new samples arrive, and identify its source on the watch.
     if (now - lastSpeed > 15) samples = 0;
@@ -264,8 +300,11 @@ void Journey::updateSpeed(int now, float speed)
     const int measured = rounded(1000.f / runningSpeed);
     // Accept slower estimates early. Avoid promising extra time on a sprint
     // or a single bad sample. A full ten seconds unlocks faster estimates.
-    if (samples >= 10 || (samples >= 3 && measured > v.runPace))
+    if (samples >= 10 || (samples >= 3 && measured > v.runPace)) {
         v.runPace = measured;
+        usedRun = true;
+    }
+    if (v.prefs.finish!=Finish::MaxRun) v.walkPace = std::max(v.walkPace,v.runPace+15);
     v.learned = samples >= 10;
 }
 
@@ -421,9 +460,14 @@ Cue Journey::tick(int now)
     }
     const Signal was = previous;
     previous = v.signal;
-    v.runSource = !(latest.speed >= 0 && latest.speed <= 8.f) ? PaceSource::NoSpeed :
+    const bool noSpeed = !(latest.speed >= 0 && latest.speed <= 8.f);
+    v.walkSource = noSpeed ? PaceSource::NoSpeed :
+                   !walkSamples ? PaceSource::Set :
+                   now-lastWalk > 5 ? (usedWalk ? PaceSource::Recent : PaceSource::Set) :
+                   walkSamples>=10 ? PaceSource::Live : PaceSource::Learning;
+    v.runSource = noSpeed ? PaceSource::NoSpeed :
                   !samples ? PaceSource::Set :
-                  now-lastSpeed > 5 ? PaceSource::Recent :
+                  now-lastSpeed > 5 ? (usedRun ? PaceSource::Recent : PaceSource::Set) :
                   v.learned ? PaceSource::Live : PaceSource::Learning;
     if (v.signal != Signal::Good) {
         v.forecast = {};
@@ -432,7 +476,7 @@ Cue Journey::tick(int now)
         return v.signal == Signal::Lost ? Cue::Lost : Cue::OffPath;
     }
     v.forecast = predict(now, v.deadline, v.prefs.reserve, remaining,
-                         v.prefs.walk, v.runPace, v.leg == Leg::Back, v.prefs.finish,
+                         v.walkPace, v.runPace, v.leg == Leg::Back, v.prefs.finish,
                          v.climb*ClimbCost);
     const Forecast& f = v.forecast;
     if (v.leg == Leg::Out && !runAlert && f.runSlack <= 20) {

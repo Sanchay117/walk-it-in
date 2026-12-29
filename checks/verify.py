@@ -14,7 +14,7 @@ expected = {
     "demo": [1, 3, 4], "live": [3, 5, 4], "detour": [3, 6, 4],
     "options": [], "turn": [1, 2], "plans": [], "hill": [],
     "fit": [3, 4], "restore": [], "manual": [], "discard": [], "drift": [], "pace": [],
-    "gap": [5], "guide": [], "reopen": [],
+    "gap": [5], "guide": [], "reopen": [], "walking": [3],
 }
 frames = 0
 for name, wanted in expected.items():
@@ -52,12 +52,18 @@ if (run / "gap/gap.png").read_bytes() == (run / "gap/restored.png").read_bytes()
     raise SystemExit("The gap warning did not clear")
 if json.loads((run / "pace/fs/preferences.json").read_text())["values"]["run"] != 555:
     raise SystemExit("The 9:15/km running pace did not persist")
-pace_labels = set()
-for name in ("assumed", "learning", "measured", "paused"):
-    with Image.open(run / f"pace/{name}.png") as face:
-        pace_labels.add(face.crop((126,102,222,121)).tobytes())
-if len(pace_labels) != 4:
-    raise SystemExit("Expected distinct set, learning, GPS and last pace labels")
+if json.loads((run / "walking/fs/preferences.json").read_text())["values"]["walk"] != 720:
+    raise SystemExit("The learned walking pace replaced the saved target")
+for folder, labels, box in [
+    ("pace", ("assumed", "learning", "measured", "paused"), (126,102,222,121)),
+    ("walking", ("running", "learning", "adapted", "paused"), (19,102,115,121)),
+]:
+    pace_labels = set()
+    for name in labels:
+        with Image.open(run / f"{folder}/{name}.png") as face:
+            pace_labels.add(face.crop(box).tobytes())
+    if len(pace_labels) != 4:
+        raise SystemExit(f"{folder} expected distinct set, learning, GPS and last pace labels")
 if json.loads((run / "plans/fs/preferences.json").read_text())["values"]["finish"] != 2:
     raise SystemExit("The selected cooldown did not persist")
 values = json.loads((run / "options/fs/preferences.json").read_text())["values"]
@@ -70,7 +76,7 @@ print(f"Verified {frames} native LVGL screens and saved settings.")
 for name in ("live", "detour", "manual"):
     if "outing saved=1" not in (run / name / "console.log").read_text():
         raise SystemExit(f"{name} did not save the real trip")
-for name in ("demo", "options", "discard", "drift"):
+for name in ("demo", "options", "discard", "drift", "walking"):
     if list((run / name / "fs").glob("history-*.bin")):
         raise SystemExit(f"{name} must not affect personal history")
 for name in expected.keys() - {"fit"}:

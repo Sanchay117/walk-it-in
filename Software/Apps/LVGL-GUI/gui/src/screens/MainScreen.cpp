@@ -384,7 +384,7 @@ void MainScreen::live(Face& f) const
     f.line(120,44,120,115,1,line);
     f.text(67,86,big,walk,pred.walkAt > v.deadline ? coral : white);
     f.text(174,86,big,run,pred.runAt > v.deadline ? coral : white);
-    f.text(67,111,small,"Set pace",gray);
+    f.text(67,111,small,paceSource(v.walkSource),v.walkSource==PaceSource::Live ? mint : gray);
     f.text(174,111,small,paceSource(v.runSource),v.runSource==PaceSource::Live ? mint : sun);
     const bool out = v.leg == Leg::Out;
     const bool maxRun = v.prefs.finish == Finish::MaxRun;
@@ -497,12 +497,12 @@ void MainScreen::details(Face& f) const
 {
     char str[48], a[12], b[12];
     f.text(120,27,small,v.demo ? "DEMO MIN/KM" : "MIN/KM",mint,2);
-    pace(a,v.prefs.walk); pace(b,v.runPace);
+    pace(a,v.walkPace); pace(b,v.runPace);
     f.text(68,61,body,"Walk",mint);
     f.text(171,61,body,"Run",sun);
     f.text(68,90,title,a);
     f.text(171,90,title,b);
-    f.text(68,115,small,"Set pace",gray);
+    f.text(68,115,small,paceSource(v.walkSource),v.walkSource==PaceSource::Live ? mint : gray);
     f.text(171,115,small,paceSource(v.runSource),v.runSource==PaceSource::Live ? mint : sun);
     f.line(38,132,202,132,1,line);
     const int spare = v.deadline-v.now;

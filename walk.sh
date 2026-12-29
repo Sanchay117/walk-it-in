@@ -85,7 +85,7 @@ case "${1:-run}" in
         save="$(mktemp -d "$UNA_ROOT/.build/WalkItIn.XXXXXX")"
         echo "Running isolated GPS scenarios in $save"
         pids=()
-        for scenario in demo live options detour turn plans hill fit manual discard drift pace gap guide; do
+        for scenario in demo live options detour turn plans hill fit manual discard drift pace gap guide walking; do
             run_case "$scenario" "$save" &
             pids+=("$!")
         done

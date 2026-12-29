@@ -51,11 +51,11 @@ struct View {
     int now = 0, deadline = 0, started = 0;
     Preferences prefs;
     Forecast forecast;
-    int runPace = 0;
+    int runPace = 0, walkPace = 0;
     int remaining = 0, covered = 0, deviation = 0, climb = 0;
     Leg leg = Leg::Ready;
     Signal signal = Signal::Searching;
-    PaceSource runSource = PaceSource::Set;
+    PaceSource runSource = PaceSource::Set, walkSource = PaceSource::Set;
     uint8_t direction = 0; // compass sector, clockwise from north
     bool canConnect = false, estimated = false;
     bool learned = false, demo = false, saved = true, stopped = false;
@@ -103,6 +103,9 @@ private:
     float runningSpeed = 0, anchorAccuracy = 0;
     int samples = 0, count = 0, lastFix = -100, lastGood = -100;
     int lastSpeed = -100;
+    float walkWindow[5]{}, walkingSpeed = 0;
+    int walkSamples = 0, lastWalk = -100, walkIndex = 0;
+    bool usedWalk = false, usedRun = false;
     bool gapOpen = false, hadOutage = false;
     int stableFixes = 0, candidateAt = -1;
     Point candidatePoint{};
@@ -121,6 +124,7 @@ private:
     bool match(Point p, int now);
     void sketch();
     void updateSpeed(int now, float speed);
+    void updateWalk(int now, float speed);
 };
 
 } // namespace Walk
