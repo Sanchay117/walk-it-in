@@ -1,5 +1,6 @@
 0 gps replay drift.csv
 0 gps fix on
+300 click R1
 1800 click R1
 43300 screenshot stationary
 50500 click R1

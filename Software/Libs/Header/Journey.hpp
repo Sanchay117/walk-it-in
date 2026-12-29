@@ -14,6 +14,7 @@ struct Preferences {
     Finish finish = Finish::WalkHome;
     uint8_t goal = 3;
     bool fit = false;
+    bool guideSeen = false;
 };
 
 enum class Leg : uint8_t { Ready, Out, Back, Home };
@@ -75,6 +76,7 @@ struct Fix {
 class Journey {
 public:
     void reset(Preferences prefs);
+    void configure(Preferences prefs);
     void fix(int now, Fix position);
     void lose();
     bool start(int now, int deadline);

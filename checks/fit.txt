@@ -1,5 +1,6 @@
 0 gps replay fit.csv
 0 gps fix on
+300 click R1
 600 click R2
 1000 click L1
 1400 click L1

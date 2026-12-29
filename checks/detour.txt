@@ -1,5 +1,6 @@
 0 gps replay detour.csv
 0 gps fix on
+300 click R1
 2200 click R1
 14900 click R1
 24300 screenshot off-route

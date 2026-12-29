@@ -26,7 +26,8 @@ const auto& title = poppins_semibold_25;
 const auto& big = poppins_semibold_30;
 
 const char* const names[] = {"Try demo", "Walk pace", "Run pace", "Buffer", "Finish", "Haptics",
-                             "Weekly goal", "FIT export", "This week", "History", "Exit app"};
+                             "How to use", "Weekly goal", "FIT export", "This week", "History", "Exit app"};
+enum MenuItem { HelpItem=6, GoalItem, FitItem, WeekItem, HistoryItem };
 const char* const finishes[] = {"Walk home","Last 5 min","Last 1 km","Max run"};
 const char* const prompts[] = {"Walk all the way back","Walk for five minutes","Walk the last km","Run the whole way"};
 constexpr int Items = sizeof(names)/sizeof(names[0]);
@@ -70,10 +71,8 @@ void setting(char* out, int item, const Preferences& p)
     case 3: std::snprintf(out,16,"%d min",p.reserve); break;
     case 4: std::snprintf(out,16,"%s",finishes[int(p.finish)]); break;
     case 5: std::snprintf(out,16,"%s",p.buzz ? "On" : "Off"); break;
-    case 6: std::snprintf(out,16,"%d day%s",p.goal,p.goal == 1 ? "" : "s"); break;
-    case 7: std::snprintf(out,16,"%s",p.fit ? "On" : "Off"); break;
-    case 8: std::snprintf(out,16,"View progress"); break;
-    case 9: std::snprintf(out,16,"Recent trips"); break;
+    case GoalItem: std::snprintf(out,16,"%d day%s",p.goal,p.goal == 1 ? "" : "s"); break;
+    case FitItem: std::snprintf(out,16,"%s",p.fit ? "On" : "Off"); break;
     default: out[0] = 0;
     }
 }
@@ -112,6 +111,8 @@ void MainScreen::update(const View& next, Notice n)
         tab = 0;
         notice = Notice::None;
     }
+    if ((!synced || v.leg != Leg::Ready) && next.leg == Leg::Ready && !next.prefs.guideSeen)
+        page = Page::Guide;
     synced = true;
     v = next;
     if (n != Notice::None) {
@@ -143,8 +144,8 @@ void MainScreen::adjust(int dir)
         case 3: edit.reserve = bound(edit.reserve+dir,0,15); break;
         case 4: edit.finish = Finish((int(edit.finish)+dir+4)%4); break;
         case 5: edit.buzz = !edit.buzz; break;
-        case 6: edit.goal = bound(edit.goal+dir,1,7); break;
-        case 7: edit.fit = !edit.fit; break;
+        case GoalItem: edit.goal = bound(edit.goal+dir,1,7); break;
+        case FitItem: edit.fit = !edit.fit; break;
         default: break;
         }
     } else if (page == Page::Main && v.leg == Leg::Ready) {
@@ -179,7 +180,19 @@ void MainScreen::key(uint8_t k)
     notice = Notice::None;
     held = 0;
     const bool ok = k == Btn::R1;
-    if (page == Page::Connect) {
+    if (page == Page::Guide) {
+        if (ok) {
+            if (!v.prefs.guideSeen) {
+                auto prefs = v.prefs;
+                prefs.guideSeen = true;
+                model.send(Task::Save,0,prefs);
+            }
+            page = Page::Main;
+        } else if (k == Btn::R2) {
+            item = v.prefs.guideSeen ? HelpItem : 0;
+            page = Page::Menu;
+        }
+    } else if (page == Page::Connect) {
         if (ok && v.canConnect) model.send(Task::ConnectGap);
         if (ok || k == Btn::R2) page = Page::Main;
     } else if (page == Page::End && k == Btn::L2 && !v.demo) {
@@ -197,10 +210,11 @@ void MainScreen::key(uint8_t k)
         if (ok) model.send(Task::Save,0,edit);
         page = Page::Menu;
     } else if (page == Page::Menu) {
-        if (!ok) page = Page::Main;
+        if (!ok) page = v.prefs.guideSeen ? Page::Main : Page::Guide;
         else if (item == 0) model.send(Task::Demo);
-        else if (item == 8 || item == 9) {
-            page = item == 8 ? Page::Week : Page::History;
+        else if (item == HelpItem) page = Page::Guide;
+        else if (item == WeekItem || item == HistoryItem) {
+            page = item == WeekItem ? Page::Week : Page::History;
             cursor = 0;
             model.send(Task::Browse,0);
         }
@@ -228,7 +242,8 @@ void MainScreen::key(uint8_t k)
 void MainScreen::draw(Face& f) const
 {
     if (!synced) { f.logo(120,119); return; }
-    if (page == Page::Week) week(f);
+    if (page == Page::Guide) guide(f);
+    else if (page == Page::Week) week(f);
     else if (page == Page::History) history(f);
     else if (page == Page::Menu || page == Page::Edit) options(f);
     else if (page == Page::Connect) {
@@ -278,6 +293,20 @@ void MainScreen::draw(Face& f) const
     }
 }
 
+void MainScreen::guide(Face& f) const
+{
+    f.edges(false,mint,gray);
+    f.logo(120,22);
+    f.text(120,50,bold,"Out and back");
+    f.text(120,78,body,"Set a walk pace",mint);
+    f.text(120,98,body,"you can keep up.",mint);
+    f.line(45,114,195,114,1,line);
+    f.text(120,131,body,"Press " SELECT_KEY " at the turn.");
+    f.text(120,151,body,"Retrace your route.");
+    f.pill(184,140,SELECT_KEY "  Got it",mint);
+    f.text(120,214,small,BACK_KEY "  Setup");
+}
+
 void MainScreen::ready(Face& f) const
 {
     char t[6], str[48], value[12];
@@ -314,8 +343,8 @@ void MainScreen::options(Face& f) const
     if (editing) {
         f.text(120,66,bold,names[item]);
         f.text(120,106,item >= 4 ? title : poppins_semibold_40,str);
-        f.text(120,143,item == 4 ? small : body,item == 7 ? "Save GPS track" :
-                           item == 6 ? "Active days" : item == 4 ? prompts[int(edit.finish)] :
+        f.text(120,143,item == 4 ? small : body,item == FitItem ? "Save GPS track" :
+                           item == GoalItem ? "Active days" : item == 4 ? prompts[int(edit.finish)] :
                            item == 1 ? "min/km walking" : item == 2 ? "min/km running" :
                            item == 3 ? "Before deadline" : "Vibration cues",gray);
         f.text(31,82,bold,"+");
@@ -330,7 +359,7 @@ void MainScreen::options(Face& f) const
             const bool selected = i==item;
             if (selected) f.bar(120,y,row==0 || row==4 ? 178 : 196,29,13,forest);
             setting(str,i,v.prefs);
-            const char* value = i==0 ? "1 min" : i>=8 ? "" : str;
+            const char* value = i==0 ? "1 min" : str;
             f.text(*value ? 79 : 120,y,small,names[i],selected ? white : gray);
             f.text(163,y,small,value,selected ? mint : white);
         }

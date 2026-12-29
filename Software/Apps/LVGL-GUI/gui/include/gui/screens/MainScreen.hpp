@@ -13,7 +13,7 @@ public:
     void progress(const Walk::Progress&) override;
 
 private:
-    enum class Page { Main, Menu, Edit, End, Week, History, Connect };
+    enum class Page { Main, Guide, Menu, Edit, End, Week, History, Connect };
     Walk::Progress log{};
     int cursor = 0;
     Model& model;
@@ -31,6 +31,7 @@ private:
     void adjust(int dir);
     void draw(Face&) const;
     void ready(Face&) const;
+    void guide(Face&) const;
     void options(Face&) const;
     void live(Face&) const;
     void finish(Face&) const;

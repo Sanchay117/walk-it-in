@@ -76,7 +76,7 @@ case "${1:-run}" in
             echo "The guided demo turns automatically. Press 3 to turn early."
             exec "$runner" --out "$save" --fs-root "$save/fs" --script "$app/checks/start-demo.txt"
         fi
-        echo "Set a time, wait for simulated GPS, and press 3 to start. For the guided demo press 4 then 3."
+        echo "On first use press 3 to dismiss the guide. Set a time, wait for GPS, then press 3 to start. For the demo press 4 then 3."
         exec "$runner" --out "$save" --fs-root "$save/fs"
         ;;
     check)
@@ -85,7 +85,7 @@ case "${1:-run}" in
         save="$(mktemp -d "$UNA_ROOT/.build/WalkItIn.XXXXXX")"
         echo "Running isolated GPS scenarios in $save"
         pids=()
-        for scenario in demo live options detour turn plans hill fit manual discard drift pace gap; do
+        for scenario in demo live options detour turn plans hill fit manual discard drift pace gap guide; do
             run_case "$scenario" "$save" &
             pids+=("$!")
         done
@@ -93,6 +93,7 @@ case "${1:-run}" in
         for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
         if [[ "$failed" != 0 ]]; then exit 1; fi
         (run_case restore "$save" "$save/fit/fs")
+        (run_case reopen "$save" "$save/guide/fs")
         python3 checks/verify.py "$save"
         ;;
     *) echo "Usage: $0 run|demo|build|unit|watch|check" >&2; exit 2 ;;

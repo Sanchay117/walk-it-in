@@ -18,6 +18,8 @@ The demo uses a synthetic route with fixed settings and respects your haptics pr
 
 ## On the watch
 
+On first launch, [Out and back](proof/guide.png) explains how to turn and retrace your path. Choose a walking pace you can keep up. Press **3 / R1** to dismiss the guide, then choose your home time. **4 / R2** opens Setup directly. Select [How to use](proof/help.png) there to read the guide again. The watch remembers your acknowledgement across restarts. Existing settings survive the upgrade.
+
 The [start screen](proof/ready.png) shows both paces in minutes per kilometre, your walking finish and the buffer. Use **4 / R2** to [review them together](proof/menu.png). Press 1 or 2 to choose a setting, 3 to edit, 1 or 2 to adjust, then 3 to save. Start with paces you can sustain. The run pace must be at least 15 seconds per kilometre faster than the walk setting. For a slower jog, increase the walking time first if needed.
 
 | Mac | UNA | Before leaving | On the move |

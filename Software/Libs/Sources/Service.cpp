@@ -157,7 +157,7 @@ void Service::action(const Walk::Action& request, Settings& settings, int now)
         prefs = request.prefs;
         saved = settings.write(prefs);
         if (!saved) notice = Notice::SaveFailed;
-        trip.reset(prefs);
+        trip.configure(prefs);
         break;
     case Task::Demo:
         if (trip.view().leg != Leg::Ready) break;

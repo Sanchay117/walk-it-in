@@ -14,7 +14,7 @@ expected = {
     "demo": [1, 3, 4], "live": [3, 5, 4], "detour": [3, 6, 4],
     "options": [], "turn": [1, 2], "plans": [], "hill": [],
     "fit": [3, 4], "restore": [], "manual": [], "discard": [], "drift": [], "pace": [],
-    "gap": [5],
+    "gap": [5], "guide": [], "reopen": [],
 }
 frames = 0
 for name, wanted in expected.items():
@@ -39,6 +39,13 @@ for name, wanted in expected.items():
         frames += 1
     print(f"{name} passed with {len(shots)} capture(s), cues {cues}, peak {peak.group(1)} B")
 
+intro = (run / "guide/intro.png").read_bytes()
+if any((run / f"guide/{shot}.png").read_bytes() != intro for shot in ("back", "replay")):
+    raise SystemExit("Expected identical first launch, back and replay guide screens")
+if not json.loads((run / "guide/fs/preferences.json").read_text())["values"]["guideSeen"]:
+    raise SystemExit("Guide completion did not persist")
+if (run / "reopen/ready.png").read_bytes() == intro:
+    raise SystemExit("The guide reappeared after restart")
 if (run / "gap/console.log").read_text().count("Connected gap with user confirmation") != 1:
     raise SystemExit("Expected one confirmed connection after cancellation")
 if (run / "gap/gap.png").read_bytes() == (run / "gap/restored.png").read_bytes():
@@ -54,7 +61,7 @@ if len(pace_labels) != 4:
 if json.loads((run / "plans/fs/preferences.json").read_text())["values"]["finish"] != 2:
     raise SystemExit("The selected cooldown did not persist")
 values = json.loads((run / "options/fs/preferences.json").read_text())["values"]
-if values != {"walk": 735, "run": 360, "reserve": 3, "buzz": False, "finish": 0, "goal": 3, "fit": False}:
+if values != {"walk": 735, "run": 360, "reserve": 3, "buzz": False, "finish": 0, "goal": 3, "fit": False, "guideSeen": True}:
     raise SystemExit(f"Expected edits to persist and cancelled edits to revert, got {values}")
 if (run / "demo/run-first.png").read_bytes() == (run / "demo/walk.png").read_bytes():
     raise SystemExit("No transition to walking")

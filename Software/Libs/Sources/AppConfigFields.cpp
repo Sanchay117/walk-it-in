@@ -10,6 +10,7 @@ const AppConfig::Field fields[] = {
     AppConfig::intField("finish", 0, 0, 3),
     AppConfig::intField("goal", 3, 1, 7),
     AppConfig::boolField("fit",false),
+    AppConfig::boolField("guideSeen",false),
 };
 }
 Settings::Settings(const SDK::Kernel& kernel) : config(kernel, "preferences.json", fields) {}
@@ -19,13 +20,15 @@ Preferences Settings::read() const
     const int run = config.getInt("run");
     return {walk, run < walk ? run : walk-15, config.getInt("reserve"),
             config.getBool("buzz"), static_cast<Finish>(config.getInt("finish")),
-            static_cast<uint8_t>(config.getInt("goal")),config.getBool("fit")};
+            static_cast<uint8_t>(config.getInt("goal")),config.getBool("fit"),
+            config.getBool("guideSeen")};
 }
 bool Settings::write(Preferences p)
 {
     return p.run < p.walk && config.setInt("walk", p.walk) && config.setInt("run", p.run) &&
            config.setInt("reserve", p.reserve) && config.setBool("buzz", p.buzz) &&
            config.setInt("finish", static_cast<int>(p.finish)) &&
-           config.setInt("goal",p.goal) && config.setBool("fit",p.fit) && config.save();
+           config.setInt("goal",p.goal) && config.setBool("fit",p.fit) &&
+           config.setBool("guideSeen",p.guideSeen) && config.save();
 }
 } // namespace Walk

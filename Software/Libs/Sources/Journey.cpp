@@ -59,8 +59,7 @@ void Journey::reset(Preferences prefs)
 {
     // Reuse the fixed storage. A route must never be copied onto the stack.
     v = View{};
-    v.prefs = prefs;
-    v.runPace = prefs.run;
+    configure(prefs);
     count = samples = 0;
     spacing = 6;
     progress = runningSpeed = 0;
@@ -75,6 +74,14 @@ void Journey::reset(Preferences prefs)
     elevationReady = false;
     trend = 0;
     ascent = descent = anchorStation = 0;
+}
+
+void Journey::configure(Preferences prefs)
+{
+    // Editing settings before departure must preserve a fresh GPS lock.
+    if (v.leg != Leg::Ready) return;
+    v.prefs = prefs;
+    v.runPace = prefs.run;
 }
 
 Journey::Point Journey::toLocal(Fix p) const

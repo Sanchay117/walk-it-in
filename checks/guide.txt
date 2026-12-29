@@ -1,0 +1,21 @@
+0 gps fix on
+1100 screenshot intro
+1500 click R2
+1950 screenshot setup
+2300 click R2
+2850 screenshot back
+3200 click R1
+4000 screenshot ready
+4400 click R2
+4800 click L2
+5200 click L2
+5600 click L2
+6000 click L2
+6400 click L2
+6800 click L2
+7350 screenshot help
+7600 click R1
+8250 screenshot replay
+8600 click R1
+9200 screenshot done
+9500 exit

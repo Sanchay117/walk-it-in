@@ -1,4 +1,5 @@
 0 gps fix on
+300 click R1
 1400 screenshot ready
 1600 click R2
 2100 screenshot menu

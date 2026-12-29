@@ -1,0 +1,5 @@
+0 gps fix on
+1800 screenshot ready
+2150 click R1
+3200 screenshot active
+3600 exit

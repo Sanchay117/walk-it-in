@@ -155,6 +155,30 @@ TEST(Settings, DefaultsAndCustomValues)
     EXPECT_FALSE(loaded.buzz);
 }
 
+TEST(Settings, FirstUsePreservesExistingPacesAndGpsLock)
+{
+    KernelFixture fixture;
+    fixture.fileSystem.seedFile("preferences.json",
+        R"({"schema":1,"values":{"walk":825,"run":390,"reserve":3,"buzz":false,"finish":2,"goal":5,"fit":true}})");
+    Settings settings(fixture.kernel);
+    auto p=settings.read();
+    ASSERT_FALSE(p.guideSeen);
+    ASSERT_EQ(p.walk,825);
+    Journey j;
+    j.reset(p);
+    j.fix(1,{0,0,0,5});
+    p.guideSeen=true;
+    ASSERT_TRUE(settings.write(p));
+    auto loaded=Settings(fixture.kernel).read();
+    EXPECT_TRUE(loaded.guideSeen);
+    EXPECT_EQ(loaded.walk,825);
+    EXPECT_EQ(loaded.run,390);
+    EXPECT_TRUE(loaded.fit);
+    EXPECT_FALSE(loaded.buzz);
+    j.configure(loaded);
+    EXPECT_TRUE(j.start(2,1000));
+}
+
 TEST(Settings, MissingOrCorruptIsRecoverable)
 {
     KernelFixture fixture;

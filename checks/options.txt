@@ -1,4 +1,5 @@
 0 gps fix off
+300 click R1
 1200 screenshot searching
 1400 click R1
 1900 screenshot blocked
