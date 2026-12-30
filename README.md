@@ -4,9 +4,9 @@
 
 [![Play the Walk It In launch film for UNA Watch](proof/film.jpg)](https://github.com/Sanchay117/walk-it-in/raw/refs/heads/main/proof/walk-it-in.mp4)
 
-[Watch the 24-second launch film](https://github.com/Sanchay117/walk-it-in/raw/refs/heads/main/proof/walk-it-in.mp4) (1080p, 9.6 MB) · [Simulator screenshots](#try-the-one-minute-demo)
+[Watch the 34.5-second launch film](https://github.com/Sanchay117/walk-it-in/raw/refs/heads/main/proof/walk-it-in.mp4) (1080p, 60 fps, 19.5 MB) · [Simulator screenshots](#try-the-one-minute-demo)
 
-The film follows a simulated GPS trip with original music. It redraws the app’s screen at high resolution on a 3D watch with the hardware button labels. The screenshots below show the native simulator display.
+The film follows a simulated GPS trip with original music. It redraws the app’s screen at high resolution on a 3D watch. The screenshots below show the native simulator display.
 
 ## Try the one-minute demo
 
